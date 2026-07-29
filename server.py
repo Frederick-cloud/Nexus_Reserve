@@ -5,9 +5,15 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
+import re
+import secrets
 import sqlite3
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -21,7 +27,20 @@ DB_PATH = Path(
 )
 HOST = os.environ.get("ASSET_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
+APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "")
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
+SESSION_COOKIE = "nexus_session"
+SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
+PASSWORD_ITERATIONS = 240_000
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+
+
+def safe_display_path(path: Path) -> str:
+    """返回适合日志显示的路径，避免暴露项目目录之外的完整地址。"""
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return path.name
 
 
 def connect_db() -> sqlite3.Connection:
@@ -34,6 +53,68 @@ def init_db() -> None:
         connection.execute(
             "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data TEXT NOT NULL)"
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                display_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                password_salt TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('borrower', 'approver')),
+                created_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                expires_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id)"
+        )
+
+
+def hash_password(password: str, salt: bytes) -> str:
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
+    )
+    return base64.b64encode(digest).decode("ascii")
+
+
+def session_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def user_payload(row: tuple[Any, ...]) -> dict[str, Any]:
+    return {
+        "id": row[0],
+        "username": row[1],
+        "displayName": row[2],
+        "role": row[3],
+        "appUserId": f"account-{row[0]}",
+    }
+
+
+def create_session(user_id: int) -> tuple[str, str]:
+    token = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + SESSION_TTL_SECONDS
+    with connect_db() as connection:
+        connection.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+            (session_hash(token), user_id, expires_at),
+        )
+        connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (int(time.time()),))
+    cookie = (
+        f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; "
+        f"Max-Age={SESSION_TTL_SECONDS}"
+    )
+    return token, cookie
 
 
 def load_state() -> Any:
@@ -51,18 +132,78 @@ def save_state(data: Any) -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send_json(self, status: int, data: Any) -> None:
+    def send_json(
+        self, status: int, data: Any, headers: dict[str, str] | None = None
+    ) -> None:
         payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(payload)
+
+    def read_json_body(self) -> dict[str, Any]:
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as error:
+            raise ValueError("Content-Length 无效") from error
+        if content_length <= 0 or content_length > MAX_REQUEST_BYTES:
+            raise ValueError("请求内容为空或超过 10 MB")
+        try:
+            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError("请求内容不是有效的 JSON") from error
+        if not isinstance(payload, dict):
+            raise ValueError("请求内容必须是 JSON 对象")
+        return payload
+
+    def session_token(self) -> str | None:
+        cookie_header = self.headers.get("Cookie", "")
+        for part in cookie_header.split(";"):
+            name, separator, value = part.strip().partition("=")
+            if separator and name == SESSION_COOKIE:
+                return value
+        return None
+
+    def current_user(self) -> dict[str, Any] | None:
+        token = self.session_token()
+        if not token:
+            return None
+        with connect_db() as connection:
+            row = connection.execute(
+                """
+                SELECT users.id, users.username, users.display_name, users.role
+                FROM sessions
+                JOIN users ON users.id = sessions.user_id
+                WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+                """,
+                (session_hash(token), int(time.time())),
+            ).fetchone()
+        return user_payload(row) if row else None
+
+    def require_user(self) -> dict[str, Any] | None:
+        user = self.current_user()
+        if user is None:
+            self.send_json(401, {"error": "请先登录"})
+        return user
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
 
+        if path == "/api/auth/me":
+            user = self.current_user()
+            if user is None:
+                self.send_json(401, {"error": "未登录"})
+            else:
+                self.send_json(200, {"user": user})
+            return
+
         if path == "/api/state":
+            if self.require_user() is None:
+                return
             try:
                 self.send_json(200, load_state())
             except (json.JSONDecodeError, sqlite3.Error) as error:
@@ -85,6 +226,140 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
+            return
+
+        self.send_json(404, {"error": "资源不存在"})
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/api/auth/register":
+            try:
+                data = self.read_json_body()
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)})
+                return
+
+            username = str(data.get("username", "")).strip()
+            display_name = str(data.get("displayName", "")).strip()
+            password = str(data.get("password", ""))
+            role = str(data.get("role", "borrower"))
+            approver_code = str(data.get("approverCode", ""))
+
+            if not USERNAME_PATTERN.fullmatch(username):
+                self.send_json(400, {"error": "用户名需为 3–32 位字母、数字或 . _ -"})
+                return
+            if not 2 <= len(display_name) <= 40:
+                self.send_json(400, {"error": "姓名需为 2–40 个字符"})
+                return
+            if len(password) < 8:
+                self.send_json(400, {"error": "密码至少需要 8 位"})
+                return
+            if role not in {"borrower", "approver"}:
+                self.send_json(400, {"error": "账号角色无效"})
+                return
+            if role == "approver" and (
+                not APPROVER_CODE
+                or not hmac.compare_digest(approver_code, APPROVER_CODE)
+            ):
+                self.send_json(403, {"error": "审批人注册码无效或服务端尚未配置"})
+                return
+
+            salt = secrets.token_bytes(16)
+            try:
+                with connect_db() as connection:
+                    cursor = connection.execute(
+                        """
+                        INSERT INTO users
+                            (username, display_name, password_hash, password_salt, role, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            username,
+                            display_name,
+                            hash_password(password, salt),
+                            base64.b64encode(salt).decode("ascii"),
+                            role,
+                            int(time.time()),
+                        ),
+                    )
+                    user_id = int(cursor.lastrowid)
+            except sqlite3.IntegrityError:
+                self.send_json(409, {"error": "用户名已存在"})
+                return
+
+            _, cookie = create_session(user_id)
+            self.send_json(
+                201,
+                {
+                    "user": {
+                        "id": user_id,
+                        "username": username,
+                        "displayName": display_name,
+                        "role": role,
+                        "appUserId": f"account-{user_id}",
+                    }
+                },
+                {"Set-Cookie": cookie},
+            )
+            return
+
+        if path == "/api/auth/login":
+            try:
+                data = self.read_json_body()
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)})
+                return
+
+            username = str(data.get("username", "")).strip()
+            password = str(data.get("password", ""))
+            with connect_db() as connection:
+                row = connection.execute(
+                    """
+                    SELECT id, username, display_name, role, password_hash, password_salt
+                    FROM users WHERE username = ?
+                    """,
+                    (username,),
+                ).fetchone()
+
+            valid = False
+            if row:
+                try:
+                    salt = base64.b64decode(row[5])
+                    valid = hmac.compare_digest(
+                        hash_password(password, salt), row[4]
+                    )
+                except (ValueError, TypeError):
+                    valid = False
+            if not valid:
+                self.send_json(401, {"error": "用户名或密码错误"})
+                return
+
+            _, cookie = create_session(int(row[0]))
+            self.send_json(
+                200,
+                {"user": user_payload((row[0], row[1], row[2], row[3]))},
+                {"Set-Cookie": cookie},
+            )
+            return
+
+        if path == "/api/auth/logout":
+            token = self.session_token()
+            if token:
+                with connect_db() as connection:
+                    connection.execute(
+                        "DELETE FROM sessions WHERE token_hash = ?",
+                        (session_hash(token),),
+                    )
+            self.send_json(
+                200,
+                {"ok": True},
+                {
+                    "Set-Cookie": (
+                        f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+                    )
+                },
+            )
             return
 
         self.send_json(404, {"error": "资源不存在"})
@@ -112,21 +387,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "资源不存在"})
             return
 
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            self.send_json(400, {"error": "Content-Length 无效"})
-            return
-
-        if content_length <= 0 or content_length > MAX_REQUEST_BYTES:
-            self.send_json(413, {"error": "请求内容为空或超过 10 MB"})
+        if self.require_user() is None:
             return
 
         try:
-            data = json.loads(self.rfile.read(content_length).decode("utf-8"))
+            data = self.read_json_body()
             save_state(data)
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self.send_json(400, {"error": "请求内容不是有效的 JSON"})
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
             return
         except sqlite3.Error as error:
             self.send_json(500, {"error": f"保存数据失败：{error}"})
@@ -142,7 +410,7 @@ def main() -> None:
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
-    print(f"数据文件：{DB_PATH}")
+    print(f"数据文件：{safe_display_path(DB_PATH)}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
