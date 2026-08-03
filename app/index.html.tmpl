@@ -119,6 +119,12 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
   }
 
   .nexus-nav-selected {
+    color: #C44602;
+    background: #FFEDE1;
+    box-shadow: inset 3px 0 0 #FFDBC6;
+  }
+
+  .nexus-nav-idle {
     color: #fff;
     background: linear-gradient(135deg, #111827, #312e81);
     box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.8);
@@ -158,6 +164,8 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
   }
 </style>
   
+
+
 
 
 
@@ -222,6 +230,10 @@ button,a,input,select,textarea,[role="tab"],.transition-all,.transition-colors{
 
 /* 键盘焦点可见（可访问性） */
 :focus-visible{ outline:2px solid rgba(208,74,2,.65); outline-offset:2px; border-radius:6px; }
+
+/* 去除浏览器默认蓝色链接 -> 品牌暖橙 */
+a{ color:#C44602; }
+a:hover{ color:#B33E00; }
 
 /* ---------- 3. 主要操作：indigo -> PwC 橙 ---------- */
 .bg-indigo-600{ background-color:#D04A02 !important; }
@@ -305,20 +317,21 @@ button,a,input,select,textarea,[role="tab"],.transition-all,.transition-colors{
 .border-amber-300{ border-color:#F0CC72 !important; }
 .hover\:border-amber-300:hover{ border-color:#F0CC72 !important; }
 
-/* ---------- 7. 信息/借出：sky / violet -> 信息蓝 ---------- */
-.bg-sky-100{ background-color:#D9ECF9 !important; }
-.bg-sky-600{ background-color:#3498DB !important; }
-.hover\:bg-sky-700:hover{ background-color:#2980B9 !important; }
-.text-sky-500,.text-sky-600,.text-sky-700{ color:#2980B9 !important; }
-.border-sky-200{ border-color:#BFE0F4 !important; }
-.bg-violet-100{ background-color:#E3E9F7 !important; }
-.bg-violet-50{ background-color:#EEF2FA !important; }
-.bg-violet-500\/20{ background-color:rgba(90,120,190,.18) !important; }
-.text-violet-500,.text-violet-700,.text-violet-800{ color:#4A60A6 !important; }
-.border-violet-200{ border-color:#CDD7EE !important; }
-.border-violet-500{ border-color:#5B76C0 !important; }
-.ring-violet-100{ --tw-ring-color:#E3E9F7 !important; }
-.hover\:bg-violet-100:hover{ background-color:#E3E9F7 !important; }
+/* ---------- 7. 信息/已通过：sky -> 暖橙（无蓝） ---------- */
+.bg-sky-100{ background-color:#FFEDE1 !important; }
+.bg-sky-600{ background-color:#D04A02 !important; }
+.hover:bg-sky-700:hover{ background-color:#B33E00 !important; }
+.text-sky-500,.text-sky-600{ color:#D04A02 !important; }
+.text-sky-700{ color:#C44602 !important; }
+.border-sky-200{ border-color:#F3C7A6 !important; }
+.bg-violet-100{ background-color:#EDE9E4 !important; }
+.bg-violet-50{ background-color:#F7F5F2 !important; }
+.bg-violet-500\/20{ background-color:rgba(122,111,99,.16) !important; }
+.text-violet-500,.text-violet-700,.text-violet-800{ color:#7A6F63 !important; }
+.border-violet-200{ border-color:#E2DBD2 !important; }
+.border-violet-500{ border-color:#7A6F63 !important; }
+.ring-violet-100{ --tw-ring-color:#EDE9E4 !important; }
+.hover\:bg-violet-100:hover{ background-color:#EDE9E4 !important; }
 
 /* ---------- 8. 侧边导航：用户指定柔和色块（无蓝） ---------- */
 /* 未选中：中性灰文字（去除蓝灰 slate） */
