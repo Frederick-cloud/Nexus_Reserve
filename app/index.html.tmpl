@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gallery & Asset · 场地租借与资产管理平台</title>
+    <title>AI Show Room & Asset · 场地租借与资产管理平台</title>
     <script type="module">
 function A2(n,l){for(var o=0;o<l.length;o++){const r=l[o];if(typeof r!="string"&&!Array.isArray(r)){for(const d in r)if(d!=="default"&&!(d in n)){const f=Object.getOwnPropertyDescriptor(r,d);f&&Object.defineProperty(n,d,f.get?f:{enumerable:!0,get:()=>r[d]})}}}return Object.freeze(Object.defineProperty(n,Symbol.toStringTag,{value:"Module"}))}(function(){const l=document.createElement("link").relList;if(l&&l.supports&&l.supports("modulepreload"))return;for(const d of document.querySelectorAll('link[rel="modulepreload"]'))r(d);new MutationObserver(d=>{for(const f of d)if(f.type==="childList")for(const p of f.addedNodes)p.tagName==="LINK"&&p.rel==="modulepreload"&&r(p)}).observe(document,{childList:!0,subtree:!0});function o(d){const f={};return d.integrity&&(f.integrity=d.integrity),d.referrerPolicy&&(f.referrerPolicy=d.referrerPolicy),d.crossOrigin==="use-credentials"?f.credentials="include":d.crossOrigin==="anonymous"?f.credentials="omit":f.credentials="same-origin",f}function r(d){if(d.ep)return;d.ep=!0;const f=o(d);fetch(d.href,f)}})();function $0(n){return n&&n.__esModule&&Object.prototype.hasOwnProperty.call(n,"default")?n.default:n}var Cd={exports:{}},_o={};var Gg;function j2(){if(Gg)return _o;Gg=1;var n=Symbol.for("react.transitional.element"),l=Symbol.for("react.fragment");function o(r,d,f){var p=null;if(f!==void 0&&(p=""+f),d.key!==void 0&&(p=""+d.key),"key"in d){f={};for(var m in d)m!=="key"&&(f[m]=d[m])}else f=d;return d=f.ref,{$$typeof:n,type:r,key:p,ref:d!==void 0?d:null,props:f}}return _o.Fragment=l,_o.jsx=o,_o.jsxs=o,_o}var Ig;function k2(){return Ig||(Ig=1,Cd.exports=j2()),Cd.exports}var i=k2(),Ad={exports:{}},Se={};var Vg;function E2(){if(Vg)return Se;Vg=1;var n=Symbol.for("react.transitional.element"),l=Symbol.for("react.portal"),o=Symbol.for("react.fragment"),r=Symbol.for("react.strict_mode"),d=Symbol.for("react.profiler"),f=Symbol.for("react.consumer"),p=Symbol.for("react.context"),m=Symbol.for("react.forward_ref"),x=Symbol.for("react.suspense"),h=Symbol.for("react.memo"),b=Symbol.for("react.lazy"),g=Symbol.for("react.activity"),N=Symbol.iterator;function j(E){return E===null||typeof E!="object"?null:(E=N&&E[N]||E["@@iterator"],typeof E=="function"?E:null)}var k={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},w=Object.assign,S={};function C(E,V,Q){this.props=E,this.context=V,this.refs=S,this.updater=Q||k}C.prototype.isReactComponent={},C.prototype.setState=function(E,V){if(typeof E!="object"&&typeof E!="function"&&E!=null)throw Error("takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,E,V,"setState")},C.prototype.forceUpdate=function(E){this.updater.enqueueForceUpdate(this,E,"forceUpdate")};function T(){}T.prototype=C.prototype;function _(E,V,Q){this.props=E,this.context=V,this.refs=S,this.updater=Q||k}var Y=_.prototype=new T;Y.constructor=_,w(Y,C.prototype),Y.isPureReactComponent=!0;var B=Array.isArray;function J(){}var R={H:null,A:null,T:null,S:null},O=Object.prototype.hasOwnProperty;function ne(E,V,Q){var P=Q.ref;return{$$typeof:n,type:E,key:V,ref:P!==void 0?P:null,props:Q}}function K(E,V){return ne(E.type,V,E.props)}function ee(E){return typeof E=="object"&&E!==null&&E.$$typeof===n}function X(E){var V={"=":"=0",":":"=2"};return"$"+E.replace(/[=:]/g,function(Q){return V[Q]})}var te=/\/+/g;function oe(E,V){return typeof E=="object"&&E!==null&&E.key!=null?X(""+E.key):V.toString(36)}function se(E){switch(E.status){case"fulfilled":return E.value;case"rejected":throw E.reason;default:switch(typeof E.status=="string"?E.then(J,J):(E.status="pending",E.then(function(V){E.status==="pending"&&(E.status="fulfilled",E.value=V)},function(V){E.status==="pending"&&(E.status="rejected",E.reason=V)})),E.status){case"fulfilled":return E.value;case"rejected":throw E.reason}}throw E}function M(E,V,Q,P,ce){var ue=typeof E;(ue==="undefined"||ue==="boolean")&&(E=null);var ae=!1;if(E===null)ae=!0;else switch(ue){case"bigint":case"string":case"number":ae=!0;break;case"object":switch(E.$$typeof){case n:case l:ae=!0;break;case b:return ae=E._init,M(ae(E._payload),V,Q,P,ce)}}if(ae)return ce=ce(E),ae=P===""?"."+oe(E,0):P,B(ce)?(Q="",ae!=null&&(Q=ae.replace(te,"$&/")+"/"),M(ce,V,Q,"",function(Ce){return Ce})):ce!=null&&(ee(ce)&&(ce=K(ce,Q+(ce.key==null||E&&E.key===ce.key?"":(""+ce.key).replace(te,"$&/")+"/")+ae)),V.push(ce)),1;ae=0;var de=P===""?".":P+":";if(B(E))for(var ye=0;ye<E.length;ye++)P=E[ye],ue=de+oe(P,ye),ae+=M(P,V,Q,ue,ce);else if(ye=j(E),typeof ye=="function")for(E=ye.call(E),ye=0;!(P=E.next()).done;)P=P.value,ue=de+oe(P,ye++),ae+=M(P,V,Q,ue,ce);else if(ue==="object"){if(typeof E.then=="function")return M(se(E),V,Q,P,ce);throw V=String(E),Error("Objects are not valid as a React child (found: "+(V==="[object Object]"?"object with keys {"+Object.keys(E).join(", ")+"}":V)+"). If you meant to render a collection of children, use an array instead.")}return ae}function U(E,V,Q){if(E==null)return E;var P=[],ce=0;return M(E,P,"","",function(ue){return V.call(Q,ue,ce++)}),P}function L(E){if(E._status===-1){var V=E._result;V=V(),V.then(function(Q){(E._status===0||E._status===-1)&&(E._status=1,E._result=Q)},function(Q){(E._status===0||E._status===-1)&&(E._status=2,E._result=Q)}),E._status===-1&&(E._status=0,E._result=V)}if(E._status===1)return E._result.default;throw E._result}var re=typeof reportError=="function"?reportError:function(E){if(typeof window=="object"&&typeof window.ErrorEvent=="function"){var V=new window.ErrorEvent("error",{bubbles:!0,cancelable:!0,message:typeof E=="object"&&E!==null&&typeof E.message=="string"?String(E.message):String(E),error:E});if(!window.dispatchEvent(V))return}else if(typeof process=="object"&&typeof process.emit=="function"){process.emit("uncaughtException",E);return}console.error(E)},ie={map:U,forEach:function(E,V,Q){U(E,function(){V.apply(this,arguments)},Q)},count:function(E){var V=0;return U(E,function(){V++}),V},toArray:function(E){return U(E,function(V){return V})||[]},only:function(E){if(!ee(E))throw Error("React.Children.only expected to receive a single React element child.");return E}};return Se.Activity=g,Se.Children=ie,Se.Component=C,Se.Fragment=o,Se.Profiler=d,Se.PureComponent=_,Se.StrictMode=r,Se.Suspense=x,Se.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=R,Se.__COMPILER_RUNTIME={__proto__:null,c:function(E){return R.H.useMemoCache(E)}},Se.cache=function(E){return function(){return E.apply(null,arguments)}},Se.cacheSignal=function(){return null},Se.cloneElement=function(E,V,Q){if(E==null)throw Error("The argument must be a React element, but you passed "+E+".");var P=w({},E.props),ce=E.key;if(V!=null)for(ue in V.key!==void 0&&(ce=""+V.key),V)!O.call(V,ue)||ue==="key"||ue==="__self"||ue==="__source"||ue==="ref"&&V.ref===void 0||(P[ue]=V[ue]);var ue=arguments.length-2;if(ue===1)P.children=Q;else if(1<ue){for(var ae=Array(ue),de=0;de<ue;de++)ae[de]=arguments[de+2];P.children=ae}return ne(E.type,ce,P)},Se.createContext=function(E){return E={$$typeof:p,_currentValue:E,_currentValue2:E,_threadCount:0,Provider:null,Consumer:null},E.Provider=E,E.Consumer={$$typeof:f,_context:E},E},Se.createElement=function(E,V,Q){var P,ce={},ue=null;if(V!=null)for(P in V.key!==void 0&&(ue=""+V.key),V)O.call(V,P)&&P!=="key"&&P!=="__self"&&P!=="__source"&&(ce[P]=V[P]);var ae=arguments.length-2;if(ae===1)ce.children=Q;else if(1<ae){for(var de=Array(ae),ye=0;ye<ae;ye++)de[ye]=arguments[ye+2];ce.children=de}if(E&&E.defaultProps)for(P in ae=E.defaultProps,ae)ce[P]===void 0&&(ce[P]=ae[P]);return ne(E,ue,ce)},Se.createRef=function(){return{current:null}},Se.forwardRef=function(E){return{$$typeof:m,render:E}},Se.isValidElement=ee,Se.lazy=function(E){return{$$typeof:b,_payload:{_status:-1,_result:E},_init:L}},Se.memo=function(E,V){return{$$typeof:h,type:E,compare:V===void 0?null:V}},Se.startTransition=function(E){var V=R.T,Q={};R.T=Q;try{var P=E(),ce=R.S;ce!==null&&ce(Q,P),typeof P=="object"&&P!==null&&typeof P.then=="function"&&P.then(J,re)}catch(ue){re(ue)}finally{V!==null&&Q.types!==null&&(V.types=Q.types),R.T=V}},Se.unstable_useCacheRefresh=function(){return R.H.useCacheRefresh()},Se.use=function(E){return R.H.use(E)},Se.useActionState=function(E,V,Q){return R.H.useActionState(E,V,Q)},Se.useCallback=function(E,V){return R.H.useCallback(E,V)},Se.useContext=function(E){return R.H.useContext(E)},Se.useDebugValue=function(){},Se.useDeferredValue=function(E,V){return R.H.useDeferredValue(E,V)},Se.useEffect=function(E,V){return R.H.useEffect(E,V)},Se.useEffectEvent=function(E){return R.H.useEffectEvent(E)},Se.useId=function(){return R.H.useId()},Se.useImperativeHandle=function(E,V,Q){return R.H.useImperativeHandle(E,V,Q)},Se.useInsertionEffect=function(E,V){return R.H.useInsertionEffect(E,V)},Se.useLayoutEffect=function(E,V){return R.H.useLayoutEffect(E,V)},Se.useMemo=function(E,V){return R.H.useMemo(E,V)},Se.useOptimistic=function(E,V){return R.H.useOptimistic(E,V)},Se.useReducer=function(E,V,Q){return R.H.useReducer(E,V,Q)},Se.useRef=function(E){return R.H.useRef(E)},Se.useState=function(E){return R.H.useState(E)},Se.useSyncExternalStore=function(E,V,Q){return R.H.useSyncExternalStore(E,V,Q)},Se.useTransition=function(){return R.H.useTransition()},Se.version="19.2.3",Se}var Yg;function mf(){return Yg||(Yg=1,Ad.exports=E2()),Ad.exports}var y=mf();const le=$0(y),hf=A2({__proto__:null,default:le},[y]);var jd={exports:{}},Oo={},kd={exports:{}},Ed={};var qg;function R2(){return qg||(qg=1,(function(n){function l(M,U){var L=M.length;M.push(U);e:for(;0<L;){var re=L-1>>>1,ie=M[re];if(0<d(ie,U))M[re]=U,M[L]=ie,L=re;else break e}}function o(M){return M.length===0?null:M[0]}function r(M){if(M.length===0)return null;var U=M[0],L=M.pop();if(L!==U){M[0]=L;e:for(var re=0,ie=M.length,E=ie>>>1;re<E;){var V=2*(re+1)-1,Q=M[V],P=V+1,ce=M[P];if(0>d(Q,L))P<ie&&0>d(ce,Q)?(M[re]=ce,M[P]=L,re=P):(M[re]=Q,M[V]=L,re=V);else if(P<ie&&0>d(ce,L))M[re]=ce,M[P]=L,re=P;else break e}}return U}function d(M,U){var L=M.sortIndex-U.sortIndex;return L!==0?L:M.id-U.id}if(n.unstable_now=void 0,typeof performance=="object"&&typeof performance.now=="function"){var f=performance;n.unstable_now=function(){return f.now()}}else{var p=Date,m=p.now();n.unstable_now=function(){return p.now()-m}}var x=[],h=[],b=1,g=null,N=3,j=!1,k=!1,w=!1,S=!1,C=typeof setTimeout=="function"?setTimeout:null,T=typeof clearTimeout=="function"?clearTimeout:null,_=typeof setImmediate<"u"?setImmediate:null;function Y(M){for(var U=o(h);U!==null;){if(U.callback===null)r(h);else if(U.startTime<=M)r(h),U.sortIndex=U.expirationTime,l(x,U);else break;U=o(h)}}function B(M){if(w=!1,Y(M),!k)if(o(x)!==null)k=!0,J||(J=!0,X());else{var U=o(h);U!==null&&se(B,U.startTime-M)}}var J=!1,R=-1,O=5,ne=-1;function K(){return S?!0:!(n.unstable_now()-ne<O)}function ee(){if(S=!1,J){var M=n.unstable_now();ne=M;var U=!0;try{e:{k=!1,w&&(w=!1,T(R),R=-1),j=!0;var L=N;try{t:{for(Y(M),g=o(x);g!==null&&!(g.expirationTime>M&&K());){var re=g.callback;if(typeof re=="function"){g.callback=null,N=g.priorityLevel;var ie=re(g.expirationTime<=M);if(M=n.unstable_now(),typeof ie=="function"){g.callback=ie,Y(M),U=!0;break t}g===o(x)&&r(x),Y(M)}else r(x);g=o(x)}if(g!==null)U=!0;else{var E=o(h);E!==null&&se(B,E.startTime-M),U=!1}}break e}finally{g=null,N=L,j=!1}U=void 0}}finally{U?X():J=!1}}}var X;if(typeof _=="function")X=function(){_(ee)};else if(typeof MessageChannel<"u"){var te=new MessageChannel,oe=te.port2;te.port1.onmessage=ee,X=function(){oe.postMessage(null)}}else X=function(){C(ee,0)};function se(M,U){R=C(function(){M(n.unstable_now())},U)}n.unstable_IdlePriority=5,n.unstable_ImmediatePriority=1,n.unstable_LowPriority=4,n.unstable_NormalPriority=3,n.unstable_Profiling=null,n.unstable_UserBlockingPriority=2,n.unstable_cancelCallback=function(M){M.callback=null},n.unstable_forceFrameRate=function(M){0>M||125<M?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):O=0<M?Math.floor(1e3/M):5},n.unstable_getCurrentPriorityLevel=function(){return N},n.unstable_next=function(M){switch(N){case 1:case 2:case 3:var U=3;break;default:U=N}var L=N;N=U;try{return M()}finally{N=L}},n.unstable_requestPaint=function(){S=!0},n.unstable_runWithPriority=function(M,U){switch(M){case 1:case 2:case 3:case 4:case 5:break;default:M=3}var L=N;N=M;try{return U()}finally{N=L}},n.unstable_scheduleCallback=function(M,U,L){var re=n.unstable_now();switch(typeof L=="object"&&L!==null?(L=L.delay,L=typeof L=="number"&&0<L?re+L:re):L=re,M){case 1:var ie=-1;break;case 2:ie=250;break;case 5:ie=1073741823;break;case 4:ie=1e4;break;default:ie=5e3}return ie=L+ie,M={id:b++,callback:U,priorityLevel:M,startTime:L,expirationTime:ie,sortIndex:-1},L>re?(M.sortIndex=L,l(h,M),o(x)===null&&M===o(h)&&(w?(T(R),R=-1):w=!0,se(B,L-re))):(M.sortIndex=ie,l(x,M),k||j||(k=!0,J||(J=!0,X()))),M},n.unstable_shouldYield=K,n.unstable_wrapCallback=function(M){var U=N;return function(){var L=N;N=U;try{return M.apply(this,arguments)}finally{N=L}}}})(Ed)),Ed}var Qg;function T2(){return Qg||(Qg=1,kd.exports=R2()),kd.exports}var Rd={exports:{}},Dt={};var $g;function D2(){if($g)return Dt;$g=1;var n=mf();function l(x){var h="https://react.dev/errors/"+x;if(1<arguments.length){h+="?args[]="+encodeURIComponent(arguments[1]);for(var b=2;b<arguments.length;b++)h+="&args[]="+encodeURIComponent(arguments[b])}return"Minified React error #"+x+"; visit "+h+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function o(){}var r={d:{f:o,r:function(){throw Error(l(522))},D:o,C:o,L:o,m:o,X:o,S:o,M:o},p:0,findDOMNode:null},d=Symbol.for("react.portal");function f(x,h,b){var g=3<arguments.length&&arguments[3]!==void 0?arguments[3]:null;return{$$typeof:d,key:g==null?null:""+g,children:x,containerInfo:h,implementation:b}}var p=n.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;function m(x,h){if(x==="font")return"";if(typeof h=="string")return h==="use-credentials"?h:""}return Dt.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=r,Dt.createPortal=function(x,h){var b=2<arguments.length&&arguments[2]!==void 0?arguments[2]:null;if(!h||h.nodeType!==1&&h.nodeType!==9&&h.nodeType!==11)throw Error(l(299));return f(x,h,null,b)},Dt.flushSync=function(x){var h=p.T,b=r.p;try{if(p.T=null,r.p=2,x)return x()}finally{p.T=h,r.p=b,r.d.f()}},Dt.preconnect=function(x,h){typeof x=="string"&&(h?(h=h.crossOrigin,h=typeof h=="string"?h==="use-credentials"?h:"":void 0):h=null,r.d.C(x,h))},Dt.prefetchDNS=function(x){typeof x=="string"&&r.d.D(x)},Dt.preinit=function(x,h){if(typeof x=="string"&&h&&typeof h.as=="string"){var b=h.as,g=m(b,h.crossOrigin),N=typeof h.integrity=="string"?h.integrity:void 0,j=typeof h.fetchPriority=="string"?h.fetchPriority:void 0;b==="style"?r.d.S(x,typeof h.precedence=="string"?h.precedence:void 0,{crossOrigin:g,integrity:N,fetchPriority:j}):b==="script"&&r.d.X(x,{crossOrigin:g,integrity:N,fetchPriority:j,nonce:typeof h.nonce=="string"?h.nonce:void 0})}},Dt.preinitModule=function(x,h){if(typeof x=="string")if(typeof h=="object"&&h!==null){if(h.as==null||h.as==="script"){var b=m(h.as,h.crossOrigin);r.d.M(x,{crossOrigin:b,integrity:typeof h.integrity=="string"?h.integrity:void 0,nonce:typeof h.nonce=="string"?h.nonce:void 0})}}else h==null&&r.d.M(x)},Dt.preload=function(x,h){if(typeof x=="string"&&typeof h=="object"&&h!==null&&typeof h.as=="string"){var b=h.as,g=m(b,h.crossOrigin);r.d.L(x,b,{crossOrigin:g,integrity:typeof h.integrity=="string"?h.integrity:void 0,nonce:typeof h.nonce=="string"?h.nonce:void 0,type:typeof h.type=="string"?h.type:void 0,fetchPriority:typeof h.fetchPriority=="string"?h.fetchPriority:void 0,referrerPolicy:typeof h.referrerPolicy=="string"?h.referrerPolicy:void 0,imageSrcSet:typeof h.imageSrcSet=="string"?h.imageSrcSet:void 0,imageSizes:typeof h.imageSizes=="string"?h.imageSizes:void 0,media:typeof h.media=="string"?h.media:void 0})}},Dt.preloadModule=function(x,h){if(typeof x=="string")if(h){var b=m(h.as,h.crossOrigin);r.d.m(x,{as:typeof h.as=="string"&&h.as!=="script"?h.as:void 0,crossOrigin:b,integrity:typeof h.integrity=="string"?h.integrity:void 0})}else r.d.m(x)},Dt.requestFormReset=function(x){r.d.r(x)},Dt.unstable_batchedUpdates=function(x,h){return x(h)},Dt.useFormState=function(x,h,b){return p.H.useFormState(x,h,b)},Dt.useFormStatus=function(){return p.H.useHostTransitionStatus()},Dt.version="19.2.3",Dt}var Xg;function X0(){if(Xg)return Rd.exports;Xg=1;function n(){if(!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__>"u"||typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE!="function"))try{__REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(n)}catch(l){console.error(l)}}return n(),Rd.exports=D2(),Rd.exports}var Kg;function M2(){if(Kg)return Oo;Kg=1;var n=T2(),l=mf(),o=X0();function r(e){var t="https://react.dev/errors/"+e;if(1<arguments.length){t+="?args[]="+encodeURIComponent(arguments[1]);for(var a=2;a<arguments.length;a++)t+="&args[]="+encodeURIComponent(arguments[a])}return"Minified React error #"+e+"; visit "+t+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function d(e){return!(!e||e.nodeType!==1&&e.nodeType!==9&&e.nodeType!==11)}function f(e){var t=e,a=e;if(e.alternate)for(;t.return;)t=t.return;else{e=t;do t=e,(t.flags&4098)!==0&&(a=t.return),e=t.return;while(e)}return t.tag===3?a:null}function p(e){if(e.tag===13){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function m(e){if(e.tag===31){var t=e.memoizedState;if(t===null&&(e=e.alternate,e!==null&&(t=e.memoizedState)),t!==null)return t.dehydrated}return null}function x(e){if(f(e)!==e)throw Error(r(188))}function h(e){var t=e.alternate;if(!t){if(t=f(e),t===null)throw Error(r(188));return t!==e?null:e}for(var a=e,s=t;;){var c=a.return;if(c===null)break;var u=c.alternate;if(u===null){if(s=c.return,s!==null){a=s;continue}break}if(c.child===u.child){for(u=c.child;u;){if(u===a)return x(c),e;if(u===s)return x(c),t;u=u.sibling}throw Error(r(188))}if(a.return!==s.return)a=c,s=u;else{for(var v=!1,A=c.child;A;){if(A===a){v=!0,a=c,s=u;break}if(A===s){v=!0,s=c,a=u;break}A=A.sibling}if(!v){for(A=u.child;A;){if(A===a){v=!0,a=u,s=c;break}if(A===s){v=!0,s=u,a=c;break}A=A.sibling}if(!v)throw Error(r(189))}}if(a.alternate!==s)throw Error(r(190))}if(a.tag!==3)throw Error(r(188));return a.stateNode.current===a?e:t}function b(e){var t=e.tag;if(t===5||t===26||t===27||t===6)return e;for(e=e.child;e!==null;){if(t=b(e),t!==null)return t;e=e.sibling}return null}var g=Object.assign,N=Symbol.for("react.element"),j=Symbol.for("react.transitional.element"),k=Symbol.for("react.portal"),w=Symbol.for("react.fragment"),S=Symbol.for("react.strict_mode"),C=Symbol.for("react.profiler"),T=Symbol.for("react.consumer"),_=Symbol.for("react.context"),Y=Symbol.for("react.forward_ref"),B=Symbol.for("react.suspense"),J=Symbol.for("react.suspense_list"),R=Symbol.for("react.memo"),O=Symbol.for("react.lazy"),ne=Symbol.for("react.activity"),K=Symbol.for("react.memo_cache_sentinel"),ee=Symbol.iterator;function X(e){return e===null||typeof e!="object"?null:(e=ee&&e[ee]||e["@@iterator"],typeof e=="function"?e:null)}var te=Symbol.for("react.client.reference");function oe(e){if(e==null)return null;if(typeof e=="function")return e.$$typeof===te?null:e.displayName||e.name||null;if(typeof e=="string")return e;switch(e){case w:return"Fragment";case C:return"Profiler";case S:return"StrictMode";case B:return"Suspense";case J:return"SuspenseList";case ne:return"Activity"}if(typeof e=="object")switch(e.$$typeof){case k:return"Portal";case _:return e.displayName||"Context";case T:return(e._context.displayName||"Context")+".Consumer";case Y:var t=e.render;return e=e.displayName,e||(e=t.displayName||t.name||"",e=e!==""?"ForwardRef("+e+")":"ForwardRef"),e;case R:return t=e.displayName||null,t!==null?t:oe(e.type)||"Memo";case O:t=e._payload,e=e._init;try{return oe(e(t))}catch{}}return null}var se=Array.isArray,M=l.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,U=o.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,L={pending:!1,data:null,method:null,action:null},re=[],ie=-1;function E(e){return{current:e}}function V(e){0>ie||(e.current=re[ie],re[ie]=null,ie--)}function Q(e,t){ie++,re[ie]=e.current,e.current=t}var P=E(null),ce=E(null),ue=E(null),ae=E(null);function de(e,t){switch(Q(ue,t),Q(ce,e),Q(P,null),t.nodeType){case 9:case 11:e=(e=t.documentElement)&&(e=e.namespaceURI)?cg(e):0;break;default:if(e=t.tagName,t=t.namespaceURI)t=cg(t),e=ug(t,e);else switch(e){case"svg":e=1;break;case"math":e=2;break;default:e=0}}V(P),Q(P,e)}function ye(){V(P),V(ce),V(ue)}function Ce(e){e.memoizedState!==null&&Q(ae,e);var t=P.current,a=ug(t,e.type);t!==a&&(Q(ce,e),Q(P,a))}function Re(e){ce.current===e&&(V(P),V(ce)),ae.current===e&&(V(ae),Ro._currentValue=L)}var Oe,bt;function ft(e){if(Oe===void 0)try{throw Error()}catch(a){var t=a.stack.trim().match(/\n( *(at )?)/);Oe=t&&t[1]||"",bt=-1<a.stack.indexOf(`
     at`)?" (<anonymous>)":-1<a.stack.indexOf("@")?"@unknown:0:0":""}return`
@@ -157,7 +157,199 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
     }
   }
 </style>
-  </head>
+  
+<style id="pwc-design-system">
+/* ============================================================
+   PwC Design System Override (injected)
+   专业 · 现代 · 克制 · 清晰 · 可信的企业数字化视觉体系
+   仅视觉覆盖，不改动业务逻辑 / DOM 结构 / 交互行为
+   ============================================================ */
+
+/* ---------- 1. 品牌与语义设计变量 (shadcn tokens) ---------- */
+:root{
+  --background: 0 0% 100%;            /* 内容背景 #FFFFFF */
+  --foreground: 0 0% 20%;             /* 主要文字 #333 */
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 20%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 20%;
+  --primary: 21 98% 41%;              /* PwC 橙 #D04A02 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 14% 96%;          /* 浅灰底 #F5F6F8 */
+  --secondary-foreground: 0 0% 20%;
+  --muted: 0 0% 94%;                 /* #F0F0F0 */
+  --muted-foreground: 0 0% 40%;      /* 次要文字 #666 */
+  --accent: 27 100% 96%;             /* 浅橙点缀底 */
+  --accent-foreground: 21 98% 41%;
+  --destructive: 6 78% 57%;          /* 错误 #E74C3C */
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 88%;                /* 常规边框 #E0E0E0 */
+  --input: 0 0% 85%;
+  --ring: 21 98% 41%;                /* 焦点 橙 */
+  --radius: .625rem;
+  --radius-sm: .375rem;
+  --radius-lg: .75rem;
+  --success: 145 63% 42%;            /* #27AE60 */
+  --warning: 37 90% 51%;             /* #F39C12 */
+  --info: 204 70% 53%;               /* #3498DB */
+}
+
+/* ---------- 2. 全局基础：字体 / 底色 / 正文 ---------- */
+html{ -webkit-text-size-adjust:100%; }
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;
+  background-color:#F5F6F8;
+  color:#333;
+  font-size:14px;
+  line-height:1.6;
+  letter-spacing:.01em;
+}
+code,pre,.font-mono{ font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; }
+
+/* 统一的柔和交互过渡 */
+button,a,input,select,textarea,[role="tab"],.transition-all,.transition-colors{
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+
+/* 键盘焦点可见（可访问性） */
+:focus-visible{ outline:2px solid rgba(208,74,2,.65); outline-offset:2px; border-radius:6px; }
+
+/* ---------- 3. 主要操作：indigo -> PwC 橙 ---------- */
+.bg-indigo-600{ background-color:#D04A02 !important; }
+.bg-indigo-700{ background-color:#B33E00 !important; }
+.bg-indigo-500{ background-color:#F47920 !important; }
+.bg-indigo-100{ background-color:#FDEBDD !important; }
+.bg-indigo-50{ background-color:#FDF3EA !important; }
+.bg-indigo-50\/40{ background-color:rgba(253,243,234,.5) !important; }
+.bg-indigo-50\/50{ background-color:rgba(253,243,234,.6) !important; }
+.bg-indigo-500\/20{ background-color:rgba(244,121,32,.20) !important; }
+.text-indigo-600{ color:#C44602 !important; }
+.text-indigo-700{ color:#B33E00 !important; }
+.text-indigo-500{ color:#D04A02 !important; }
+.text-indigo-300{ color:#F6B183 !important; }
+.text-indigo-100{ color:#FBE0CC !important; }
+.border-indigo-600{ border-color:#D04A02 !important; }
+.border-indigo-500{ border-color:#D04A02 !important; }
+.border-indigo-200{ border-color:#F3C7A6 !important; }
+.border-indigo-100{ border-color:#FBE3D0 !important; }
+.ring-indigo-500{ --tw-ring-color:#D04A02 !important; }
+.ring-indigo-300{ --tw-ring-color:#F6B183 !important; }
+.ring-indigo-100{ --tw-ring-color:#FDEBDD !important; }
+.hover\:bg-indigo-700:hover{ background-color:#B33E00 !important; }
+.hover\:bg-indigo-600:hover{ background-color:#D04A02 !important; }
+.hover\:bg-indigo-50:hover{ background-color:#FDF3EA !important; }
+.hover\:bg-indigo-50\/60:hover{ background-color:rgba(253,243,234,.7) !important; }
+.hover\:bg-indigo-100:hover{ background-color:#FDEBDD !important; }
+.hover\:border-indigo-300:hover{ border-color:#F0B287 !important; }
+/* 渐变元素：直接以组合选择器覆盖为橙色系渐变（稳妥，不依赖 Tailwind 渐变变量） */
+.bg-gradient-to-r.from-indigo-600.to-violet-600{ background-image:linear-gradient(90deg,#D04A02 0%,#F47920 100%) !important; }
+.bg-gradient-to-br.from-indigo-500.to-violet-600{ background-image:linear-gradient(135deg,#D04A02 0%,#F47920 100%) !important; }
+.bg-gradient-to-br.from-white.to-indigo-50\/60{ background-image:linear-gradient(135deg,#FFFFFF 0%,#FDF3EA 100%) !important; }
+.bg-gradient-to-r.from-amber-50.to-orange-50{ background-image:linear-gradient(90deg,#FEF9E7 0%,#FDF3EA 100%) !important; }
+
+/* ---------- 4. 状态色：成功 emerald -> #27AE60 ---------- */
+.bg-emerald-50{ background-color:#EAF7EF !important; }
+.bg-emerald-100{ background-color:#DCF0E3 !important; }
+.bg-emerald-200{ background-color:#C4E6D1 !important; }
+.bg-emerald-600{ background-color:#27AE60 !important; }
+.hover\:bg-emerald-700:hover{ background-color:#1E8E4E !important; }
+.hover\:bg-emerald-50:hover{ background-color:#EAF7EF !important; }
+.text-emerald-500{ color:#27AE60 !important; }
+.text-emerald-600{ color:#1E8E4E !important; }
+.text-emerald-700{ color:#17703D !important; }
+.text-emerald-800{ color:#125A31 !important; }
+.border-emerald-100{ border-color:#D5ECDD !important; }
+.border-emerald-200{ border-color:#BCE0CB !important; }
+.border-emerald-300{ border-color:#9CD3B2 !important; }
+.hover\:border-emerald-300:hover{ border-color:#9CD3B2 !important; }
+
+/* ---------- 5. 状态色：危险 red -> #E74C3C ---------- */
+.bg-red-50{ background-color:#FDEDEB !important; }
+.bg-red-50\/40{ background-color:rgba(253,237,235,.5) !important; }
+.bg-red-50\/50{ background-color:rgba(253,237,235,.6) !important; }
+.bg-red-100{ background-color:#FADBD7 !important; }
+.bg-red-600{ background-color:#E74C3C !important; }
+.hover\:bg-red-700:hover{ background-color:#C0392B !important; }
+.hover\:bg-red-50:hover{ background-color:#FDEDEB !important; }
+.text-red-500{ color:#E74C3C !important; }
+.text-red-600{ color:#C0392B !important; }
+.text-red-700{ color:#A93226 !important; }
+.text-red-800{ color:#8E2B21 !important; }
+.hover\:text-red-600:hover{ color:#C0392B !important; }
+.hover\:text-red-700:hover{ color:#A93226 !important; }
+.border-red-100{ border-color:#F6D6D2 !important; }
+.border-red-200{ border-color:#EFC0BA !important; }
+.border-red-300{ border-color:#E5A69D !important; }
+
+/* ---------- 6. 状态色：警告 amber -> #F39C12 ---------- */
+.bg-amber-50{ background-color:#FEF9E7 !important; }
+.bg-amber-50\/50{ background-color:rgba(254,249,231,.6) !important; }
+.bg-amber-100{ background-color:#FCF1D0 !important; }
+.bg-amber-200{ background-color:#F9E5A4 !important; }
+.text-amber-500{ color:#F39C12 !important; }
+.text-amber-600{ color:#D68910 !important; }
+.text-amber-700{ color:#B9770E !important; }
+.text-amber-800{ color:#9C640C !important; }
+.text-amber-900{ color:#7E5109 !important; }
+.border-amber-100{ border-color:#FAEBC4 !important; }
+.border-amber-200{ border-color:#F6DE9B !important; }
+.border-amber-300{ border-color:#F0CC72 !important; }
+.hover\:border-amber-300:hover{ border-color:#F0CC72 !important; }
+
+/* ---------- 7. 信息/借出：sky / violet -> 信息蓝 ---------- */
+.bg-sky-100{ background-color:#D9ECF9 !important; }
+.bg-sky-600{ background-color:#3498DB !important; }
+.hover\:bg-sky-700:hover{ background-color:#2980B9 !important; }
+.text-sky-500,.text-sky-600,.text-sky-700{ color:#2980B9 !important; }
+.border-sky-200{ border-color:#BFE0F4 !important; }
+.bg-violet-100{ background-color:#E3E9F7 !important; }
+.bg-violet-50{ background-color:#EEF2FA !important; }
+.bg-violet-500\/20{ background-color:rgba(90,120,190,.18) !important; }
+.text-violet-500,.text-violet-700,.text-violet-800{ color:#4A60A6 !important; }
+.border-violet-200{ border-color:#CDD7EE !important; }
+.border-violet-500{ border-color:#5B76C0 !important; }
+.ring-violet-100{ --tw-ring-color:#E3E9F7 !important; }
+.hover\:bg-violet-100:hover{ background-color:#E3E9F7 !important; }
+
+/* ---------- 8. 侧边导航：选中态 -> 品牌橙 ---------- */
+.nexus-nav-selected{ background-color:#D04A02 !important; color:#fff !important; box-shadow:0 6px 16px -6px rgba(208,74,2,.45) !important; }
+.nexus-nav-selected .text-slate-500{ color:rgba(255,255,255,.9) !important; }
+.nexus-nav-idle:hover{ background-color:#FDF3EA !important; }
+.nexus-nav-idle:hover .text-slate-500{ color:#B33E00 !important; }
+
+/* ---------- 9. 页面底色 -> #F5F6F8 ---------- */
+.bg-\[\#f6f7fb\]{ background-color:#F5F6F8 !important; }
+.min-h-screen.bg-\[\#f6f7fb\]{ background-color:#F5F6F8 !important; }
+
+/* ---------- 10. 卡片与容器质感 ---------- */
+.rounded-xl,.rounded-2xl,.rounded-3xl{ box-shadow:0 1px 2px rgba(16,24,40,.04); }
+.tracking-tight{ letter-spacing:-.015em; }
+
+/* ---------- 11. 登录页：深色品牌渐变 ---------- */
+.nexus-auth-shell{ background-color:#F5F6F8; }
+.nexus-auth-shell.bg-\[\#f3f5f9\]{ background-color:#F5F6F8 !important; }
+.nexus-auth-hero{
+  background:linear-gradient(140deg,#1A1A2E 0%,#16213E 52%,#0F3460 100%) !important;
+}
+.nexus-auth-hero .bg-indigo-500\/20{ background-color:rgba(244,121,32,.20) !important; }
+.nexus-auth-hero .bg-violet-500\/20{ background-color:rgba(208,74,2,.16) !important; }
+.nexus-auth-hero .text-indigo-300{ color:#F6B183 !important; }
+.nexus-auth-hero .border-white\/10{ border-color:rgba(255,255,255,.14) !important; }
+.nexus-auth-hero .bg-white\/5{ background-color:rgba(255,255,255,.06) !important; }
+.nexus-auth-main{ background:#F5F6F8; }
+
+/* ---------- 12. 滚动条（跨平台不假定宽度） ---------- */
+*{ scrollbar-width:thin; scrollbar-color:#D5D8DC transparent; }
+*::-webkit-scrollbar{ width:10px; height:10px; }
+*::-webkit-scrollbar-thumb{ background:#D5D8DC; border-radius:8px; border:2px solid transparent; background-clip:content-box; }
+*::-webkit-scrollbar-thumb:hover{ background:#B9BDC4; background-clip:content-box; }
+*::-webkit-scrollbar-track{ background:transparent; }
+
+</style>
+</head>
   <body>
     <div id="root"></div>
   </body>
