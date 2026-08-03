@@ -28,7 +28,9 @@ Python 标准库提供 HTTP 服务，并将完整业务状态保存到 SQLite。
 python3 server.py
 ```
 
-然后访问 <http://127.0.0.1:3000>。
+服务默认监听所有 IPv4 网卡。本机访问 <http://127.0.0.1:3000>；同一局域网内
+的其他设备可通过 `http://本机局域网IP:3000` 访问。例如本机 IP 为
+`192.168.8.163` 时，访问 `http://192.168.8.163:3000`。
 
 首次进入会显示角色登录页：
 
@@ -47,10 +49,11 @@ ASSET_APPROVER_CODE='请替换为内部注册码' python3 server.py
 审批端的“资产列表”支持添加资产、将空闲资产设为不可外借、恢复外借和删除。
 存在待审批、待取货或借用中记录的资产会锁定管理操作，避免破坏进行中的流程。
 
-可通过环境变量调整监听地址、端口和数据库位置：
+可通过环境变量调整监听地址、端口和数据库位置。若只允许本机访问，将监听地址
+设置为 `127.0.0.1`：
 
 ```bash
-ASSET_HOST=0.0.0.0 ASSET_PORT=8080 ASSET_DB_PATH=/path/to/data.db python3 server.py
+ASSET_HOST=127.0.0.1 ASSET_PORT=8080 ASSET_DB_PATH=/path/to/data.db python3 server.py
 ```
 
 ## 接口
