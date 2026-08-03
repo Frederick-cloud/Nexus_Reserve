@@ -131,6 +131,116 @@ def save_state(data: Any) -> None:
         )
 
 
+# 仅审批人可修改的顶层字段；借用人提交时保留服务端版本。
+PROTECTED_KEYS = (
+    "assets",
+    "kits",
+    "rules",
+    "commentators",
+    "missingReports",
+    "liabilities",
+)
+# 借用人不得自行抬升的状态（防止自我审批/自我取货）。
+BORROWER_BLOCKED_STATUSES = {"approved", "picked", "accountability", "returned"}
+
+
+def _sanitize_borrower_item(incoming: Any, current: Any, owner_field: str) -> Any:
+    """限制借用人对自身记录的改动，禁止状态抬升。"""
+    if not isinstance(incoming, dict):
+        return current
+    if not isinstance(current, dict):
+        # 借用人新建的记录只允许 pending 起步。
+        created = dict(incoming)
+        created["status"] = "pending"
+        return created
+    merged = dict(incoming)
+    incoming_status = merged.get("status")
+    current_status = current.get("status")
+    if incoming_status in BORROWER_BLOCKED_STATUSES and incoming_status != current_status:
+        merged["status"] = current_status
+    return merged
+
+
+def _restore_booking_inventory(merged: dict, booking: dict) -> None:
+    """借用人取消已通过的预约时，服务端回补对应库存。"""
+    target = booking.get("targetId")
+    if booking.get("targetType") == "kit":
+        if isinstance(merged.get("kits"), list):
+            merged["kits"] = [
+                {**k, "status": "available", "currentHolderId": None}
+                if k.get("id") == target
+                else k
+                for k in merged["kits"]
+            ]
+        if isinstance(merged.get("assets"), list):
+            merged["assets"] = [
+                {**a, "status": "available", "currentHolderId": None}
+                if a.get("kitId") == target and a.get("status") == "borrowed"
+                else a
+                for a in merged["assets"]
+            ]
+    else:
+        if isinstance(merged.get("assets"), list):
+            restored = []
+            for a in merged["assets"]:
+                if a.get("id") == target:
+                    new = dict(a)
+                    new["availQty"] = min(new.get("totalQty", 1), new.get("availQty", 0) + 1)
+                    if new.get("status") == "borrowed":
+                        new["status"] = "available"
+                    new["currentHolderId"] = None
+                    restored.append(new)
+                else:
+                    restored.append(a)
+            merged["assets"] = restored
+
+
+def merge_borrower_state(current: Any, incoming: Any, app_user_id: str) -> dict:
+    """借用人只能写入自己的预约/场地记录；其余一律以服务端为准。"""
+    if not isinstance(current, dict):
+        current = {}
+    if not isinstance(incoming, dict):
+        return dict(current)
+    merged = dict(current)
+    for key in PROTECTED_KEYS:
+        if key in current:
+            merged[key] = current[key]
+
+    current_bookings = {}
+    for item in current.get("bookings", []) or []:
+        if isinstance(item, dict) and "id" in item:
+            current_bookings[item["id"]] = item
+
+    def merge_collection(field: str, owner_field: str) -> None:
+        current_items = {}
+        for item in current.get(field, []) or []:
+            if isinstance(item, dict) and "id" in item:
+                current_items[item["id"]] = item
+        merged_items = dict(current_items)
+        for item in incoming.get(field, []) or []:
+            if not isinstance(item, dict) or "id" not in item:
+                continue
+            if item.get(owner_field) == app_user_id:
+                merged_items[item["id"]] = _sanitize_borrower_item(
+                    item, current_items.get(item["id"]), owner_field
+                )
+        merged[field] = list(merged_items.values())
+
+    merge_collection("bookings", "borrowerId")
+    merge_collection("reservations", "applicantId")
+
+    # 借用人把自己的“已通过”预约取消时，服务端回补库存（客户端的库存改动不被信任）。
+    for booking in merged.get("bookings", []) or []:
+        if not isinstance(booking, dict):
+            continue
+        if booking.get("borrowerId") != app_user_id:
+            continue
+        prev = current_bookings.get(booking.get("id"))
+        if prev and prev.get("status") == "approved" and booking.get("status") == "cancelled":
+            _restore_booking_inventory(merged, booking)
+    return merged
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(
         self, status: int, data: Any, headers: dict[str, str] | None = None
@@ -457,15 +567,29 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "资源不存在"})
             return
 
-        if self.require_user() is None:
+        user = self.require_user()
+        if user is None:
             return
 
         try:
             data = self.read_json_body()
-            save_state(data)
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
+
+        # 审批人可信，允许整体覆盖；借用人仅能写入自己的预约/场地记录。
+        if user.get("role") == "approver":
+            save_state(data)
+        else:
+            try:
+                merged = merge_borrower_state(load_state(), data, user.get("appUserId"))
+            except sqlite3.Error as error:
+                self.send_json(500, {"error": f"读取数据失败：{error}"})
+                return
+            data = merged
+
+        try:
+            save_state(data)
         except sqlite3.Error as error:
             self.send_json(500, {"error": f"保存数据失败：{error}"})
             return
