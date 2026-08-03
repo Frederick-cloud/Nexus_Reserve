@@ -25,7 +25,9 @@ HTML_PATH = PROJECT_ROOT / "app" / "index.html"
 DB_PATH = Path(
     os.environ.get("ASSET_DB_PATH", PROJECT_ROOT / "data" / "asset_management.db")
 )
-HOST = os.environ.get("ASSET_HOST", "127.0.0.1")
+# 默认监听所有 IPv4 网卡，允许同一局域网内的设备通过本机 IP 访问。
+# 如需限制为仅本机访问，可设置 ASSET_HOST=127.0.0.1。
+HOST = os.environ.get("ASSET_HOST", "0.0.0.0")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
 APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "admin123")
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
@@ -479,7 +481,11 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
+    if HOST == "0.0.0.0":
+        print(f"Gallery & Asset 已启动：本机访问 http://127.0.0.1:{PORT}")
+        print(f"局域网访问：http://<本机局域网IP>:{PORT}")
+    else:
+        print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
     print(f"数据文件：{safe_display_path(DB_PATH)}")
     try:
         server.serve_forever()
