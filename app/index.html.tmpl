@@ -178,6 +178,8 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
 
 
 
+
+
 <style id="pwc-design-system">
 /* ============================================================
    PwC Design System Override (injected)
@@ -339,16 +341,20 @@ a:hover{ color:#B33E00; }
 .ring-violet-100{ --tw-ring-color:#EDE9E4 !important; }
 .hover\:bg-violet-100:hover{ background-color:#EDE9E4 !important; }
 
-/* ---------- 8. 侧边导航：用户指定柔和色块（无蓝） ---------- */
-/* 未选中：中性灰文字（去除蓝灰 slate） */
-.nexus-nav-idle{ color:#666666 !important; }
-.nexus-nav-idle .text-slate-500{ color:#666666 !important; }
-/* 悬停：浅灰 #E1E4E7 */
-.nexus-nav-idle:hover{ background-color:#E1E4E7 !important; color:#333333 !important; }
-/* 选中：暖奶油 #FFEDE1 + 暖深橙文字 + 蜜桃图标块 #FFDBC6 + 橙色左饰条 #D04A02 */
+/* ---------- 8. 侧边导航：GitHub 风简洁（去掉逐项图标框/框感） ---------- */
+/* 去掉图标框：图标块透明、缩小、去圆角（图标直接内联） */
+.nexus-nav-idle > span:first-child, .nexus-nav-selected > span:first-child { width:1.5rem !important; height:1.5rem !important; background:transparent !important; background-color:transparent !important; border-radius:0 !important; box-shadow:none !important; }
+.nexus-nav-idle .bg-slate-100, .nexus-nav-selected .bg-white/10, .nexus-nav-idle:hover .bg-slate-100 { background-color:transparent !important; }
+/* 圆角收敛 + 去重阴影（列表感，不再是一个个圆角块） */
+.nexus-nav-idle, .nexus-nav-selected { border-radius:8px !important; }
+/* 未选中：中性灰、无底色框 */
+.nexus-nav-idle{ color:#5A6067 !important; box-shadow:none !important; }
+.nexus-nav-idle .text-slate-500{ color:#5A6067 !important; }
+.nexus-nav-idle:hover{ background-color:#F0F1F3 !important; color:#1F2328 !important; box-shadow:none !important; }
+.nexus-nav-idle:hover .text-slate-500{ color:#1F2328 !important; }
+/* 选中：淡橙底 + 深橙文字 + 橙色左边条（GitHub 选中态，无图标块） */
 .nexus-nav-selected{ background-color:#FFEDE1 !important; color:#C44602 !important; box-shadow: inset 3px 0 0 #D04A02 !important; }
 .nexus-nav-selected .text-slate-500{ color:#C44602 !important; }
-.nexus-nav-selected .bg-white/10{ background-color:#FFDBC6 !important; }
 .nexus-nav-selected svg{ color:#C44602 !important; }
 
 /* ---------- 9. 右侧内容区底色 -> 淡橙渐变（用户指定） ---------- */
