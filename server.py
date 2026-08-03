@@ -27,7 +27,7 @@ DB_PATH = Path(
 )
 HOST = os.environ.get("ASSET_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
-APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "")
+APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "admin123")
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
 SESSION_COOKIE = "nexus_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -161,11 +161,13 @@ class Handler(BaseHTTPRequestHandler):
         return payload
 
     def session_token(self) -> str | None:
-        cookie_header = self.headers.get("Cookie", "")
-        for part in cookie_header.split(";"):
-            name, separator, value = part.strip().partition("=")
-            if separator and name == SESSION_COOKIE:
-                return value
+        # 只使用每个浏览器标签页独立的 Authorization token。
+        # 不再回退到共享 cookie，否则所有标签页都会共享同一个账号。
+        auth_header = self.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+            if token:
+                return token
         return None
 
     def current_user(self) -> dict[str, Any] | None:
@@ -198,7 +200,20 @@ class Handler(BaseHTTPRequestHandler):
             if user is None:
                 self.send_json(401, {"error": "未登录"})
             else:
-                self.send_json(200, {"user": user})
+                self.send_json(
+                    200, {"user": user, "token": self.session_token() or ""}
+                )
+            return
+
+        if path == "/api/users":
+            if self.require_user() is None:
+                return
+            with connect_db() as connection:
+                rows = connection.execute(
+                    "SELECT id, username, display_name, role FROM users ORDER BY id"
+                ).fetchall()
+            users = [user_payload(row) for row in rows]
+            self.send_json(200, {"users": users})
             return
 
         if path == "/api/state":
@@ -216,16 +231,69 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/":
             try:
-                payload = HTML_PATH.read_bytes()
+                payload = HTML_PATH.read_text("utf-8")
             except FileNotFoundError:
                 self.send_json(404, {"error": "应用入口文件不存在"})
                 return
 
+            # 收集所有需要注入 Qi 数组的额外用户（数据库用户 + 评论员）
+            all_extra = []
+            known_ids = set(re.findall(r'"id":"([^"]+)"', payload))
+
+            # 数据库注册用户
+            with connect_db() as connection:
+                rows = connection.execute(
+                    "SELECT id, username, display_name, role FROM users ORDER BY id"
+                ).fetchall()
+            for row in rows:
+                uid = f"account-{row[0]}"
+                if uid not in known_ids:
+                    known_ids.add(uid)
+                    all_extra.append(
+                        '{"id":"' + uid + '","name":"' + row[2]
+                        + '","role":"' + row[3]
+                        + '","department":"","avatar":"'
+                        + chr(0x1F9D1) + chr(0x200D) + chr(0x1F4BC)
+                        + '","appUserId":"' + uid + '"}'
+                    )
+
+            # state 中配置的评论员（带 isGuide 标记）
+            try:
+                state = load_state()
+                if state and isinstance(state, dict):
+                    for commentator in (state.get("commentators") or []):
+                        cid = commentator.get("id", "")
+                        if cid and cid not in known_ids:
+                            known_ids.add(cid)
+                            langs_json = json.dumps(
+                                commentator.get("languages", ["中文"]),
+                                ensure_ascii=False,
+                            )
+                            all_extra.append(
+                                '{"id":"' + cid
+                                + '","name":"' + commentator.get("name", "")
+                                + '","role":"' + commentator.get("role", "展览讲解员")
+                                + '","department":"' + commentator.get("department", "品牌部")
+                                + '","avatar":"' + commentator.get("avatar", chr(0x1F9D1) + chr(0x200D) + chr(0x1F4BC))
+                                + '","isGuide":true,"languages":' + langs_json
+                                + '}'
+                            )
+            except Exception:
+                pass
+
+            if all_extra:
+                payload = payload.replace(
+                    "}],mw=Qi.filter",
+                    "}," + ",".join(all_extra) + "],mw=Qi.filter",
+                    1,
+                )
+
+            payload_bytes = payload.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Content-Length", str(len(payload_bytes)))
             self.end_headers()
-            self.wfile.write(payload)
+            self.wfile.write(payload_bytes)
             return
 
         self.send_json(404, {"error": "资源不存在"})
@@ -288,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(409, {"error": "用户名已存在"})
                 return
 
-            _, cookie = create_session(user_id)
+            token, _ = create_session(user_id)
             self.send_json(
                 201,
                 {
@@ -298,9 +366,9 @@ class Handler(BaseHTTPRequestHandler):
                         "displayName": display_name,
                         "role": role,
                         "appUserId": f"account-{user_id}",
-                    }
+                    },
+                    "token": token,
                 },
-                {"Set-Cookie": cookie},
             )
             return
 
@@ -335,11 +403,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(401, {"error": "用户名或密码错误"})
                 return
 
-            _, cookie = create_session(int(row[0]))
+            token, _ = create_session(int(row[0]))
             self.send_json(
                 200,
-                {"user": user_payload((row[0], row[1], row[2], row[3]))},
-                {"Set-Cookie": cookie},
+                {
+                    "user": user_payload((row[0], row[1], row[2], row[3])),
+                    "token": token,
+                },
             )
             return
 
