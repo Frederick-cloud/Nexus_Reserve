@@ -180,6 +180,8 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
 
 
 
+
+
 <style id="pwc-design-system">
 /* ============================================================
    PwC Design System Override (injected)
@@ -342,6 +344,8 @@ a:hover{ color:#B33E00; }
 .hover\:bg-violet-100:hover{ background-color:#EDE9E4 !important; }
 
 /* ---------- 8. 侧边导航：GitHub 风简洁（去掉逐项图标框/框感） ---------- */
+/* 侧边栏固定白底（初始态保持白色，不受右侧渐变影响） */
+aside{ background-color:#FFFFFF !important; }
 /* 去掉图标框：图标块透明、缩小、去圆角（图标直接内联） */
 .nexus-nav-idle > span:first-child, .nexus-nav-selected > span:first-child { width:1.5rem !important; height:1.5rem !important; background:transparent !important; background-color:transparent !important; border-radius:0 !important; box-shadow:none !important; }
 .nexus-nav-idle .bg-slate-100, .nexus-nav-selected .bg-white/10, .nexus-nav-idle:hover .bg-slate-100 { background-color:transparent !important; }
