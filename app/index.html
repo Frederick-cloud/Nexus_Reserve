@@ -186,6 +186,8 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
 
 
 
+
+
 <style id="pwc-design-system">
 /* ============================================================
    PwC Design System Override (injected)
@@ -360,10 +362,9 @@ aside{ background-color:#FFFFFF !important; }
 .nexus-nav-idle .text-slate-500{ color:#5A6067 !important; }
 .nexus-nav-idle:hover{ background-color:#F0F1F3 !important; color:#1F2328 !important; box-shadow:none !important; }
 .nexus-nav-idle:hover .text-slate-500{ color:#1F2328 !important; }
-/* 选中：淡橙底 + 深橙文字 + 橙色左边条（GitHub 选中态，无图标块） */
+/* 选中：淡橙底 + 深橙文字 + 橙色左边条（图标保持中性灰） */
 .nexus-nav-selected{ background-color:#FFEDE1 !important; color:#C44602 !important; box-shadow: inset 3px 0 0 #D04A02 !important; }
 .nexus-nav-selected .text-slate-500{ color:#C44602 !important; }
-.nexus-nav-selected svg{ color:#C44602 !important; }
 
 /* ---------- 9. 页面背景 -> 淡橙渐变（用户指定：整个页面背景淡橙渐变） ---------- */
 body{ background-color:#FFF7F1; background-image:linear-gradient(160deg,#FFFBF8 0%,#FFF3EA 50%,#FFEDE1 100%); background-attachment:fixed; }
@@ -386,6 +387,11 @@ body{ background-color:#FFF7F1; background-image:linear-gradient(160deg,#FFFBF8 
 .nexus-auth-hero .border-white\/10{ border-color:rgba(255,255,255,.14) !important; }
 .nexus-auth-hero .bg-white\/5{ background-color:rgba(255,255,255,.06) !important; }
 .nexus-auth-main{ background:#E7EAEA; }
+
+/* ---------- 11.5 图标统一中性灰（用户指定：所有图标中性灰，不撒橙） ---------- */
+svg{ color:#64748B !important; }
+/* 主操作/彩色按钮上的图标保持白色，保证可读 */
+.bg-indigo-600 svg, .bg-indigo-700 svg, .bg-red-600 svg, .bg-emerald-600 svg, .bg-sky-600 svg, .bg-primary svg, .bg-slate-950 svg{ color:#FFFFFF !important; }
 
 /* ---------- 12. 滚动条（跨平台不假定宽度） ---------- */
 *{ scrollbar-width:thin; scrollbar-color:#D5D8DC transparent; }
