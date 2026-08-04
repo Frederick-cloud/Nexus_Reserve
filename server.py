@@ -34,7 +34,24 @@ MAX_REQUEST_BYTES = 10 * 1024 * 1024
 SESSION_COOKIE = "nexus_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
 PASSWORD_ITERATIONS = 240_000
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
+LEGACY_EMAIL_DOMAIN = "cn.pwc.com"
+
+# 每个系统（端）各有一个万能账号，统一使用邮箱登录。
+SUPER_ACCOUNTS = (
+    {
+        "email": "borrower.super@cn.pwc.com",
+        "display_name": "借用人万能账号",
+        "role": "borrower",
+        "password": "Borrower2026!",
+    },
+    {
+        "email": "approver.super@cn.pwc.com",
+        "display_name": "审批人万能账号",
+        "role": "approver",
+        "password": "Approver2026!",
+    },
+)
 
 
 def safe_display_path(path: Path) -> str:
@@ -82,6 +99,69 @@ def init_db() -> None:
         )
 
 
+def migrate_legacy_usernames() -> None:
+    """把历史的用户名账号统一迁移为邮箱形式登录。"""
+    with connect_db() as connection:
+        connection.execute(
+            "UPDATE users SET username = lower(username) WHERE username NOT LIKE '%@%'"
+        )
+        rows = connection.execute("SELECT id, username FROM users").fetchall()
+        existing = {row[0].lower() for row in connection.execute("SELECT username FROM users")}
+        for user_id, username in rows:
+            if not username:
+                continue
+            if username.endswith("@nexusreserve.com"):
+                candidate = username[: -len("nexusreserve.com")] + LEGACY_EMAIL_DOMAIN
+                suffix = 1
+                while candidate in existing:
+                    suffix += 1
+                    candidate = f"{username.split('@')[0]}{suffix}@{LEGACY_EMAIL_DOMAIN}"
+                existing.discard(username.lower())
+                existing.add(candidate)
+                connection.execute(
+                    "UPDATE users SET username = ? WHERE id = ?", (candidate, user_id)
+                )
+                continue
+            if "@" in username:
+                continue
+            candidate = f"{username.lower()}@{LEGACY_EMAIL_DOMAIN}"
+            suffix = 1
+            while candidate in existing:
+                suffix += 1
+                candidate = f"{username.lower()}{suffix}@{LEGACY_EMAIL_DOMAIN}"
+            existing.add(candidate)
+            connection.execute(
+                "UPDATE users SET username = ? WHERE id = ?", (candidate, user_id)
+            )
+
+
+def ensure_super_accounts() -> None:
+    """为每个端预置一个万能账号（已存在则跳过，不重置密码）。"""
+    with connect_db() as connection:
+        for account in SUPER_ACCOUNTS:
+            row = connection.execute(
+                "SELECT id FROM users WHERE username = ?", (account["email"],)
+            ).fetchone()
+            if row:
+                continue
+            salt = secrets.token_bytes(16)
+            connection.execute(
+                """
+                INSERT INTO users
+                    (username, display_name, password_hash, password_salt, role, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    account["email"],
+                    account["display_name"],
+                    hash_password(account["password"], salt),
+                    base64.b64encode(salt).decode("ascii"),
+                    account["role"],
+                    int(time.time()),
+                ),
+            )
+
+
 def hash_password(password: str, salt: bytes) -> str:
     digest = hashlib.pbkdf2_hmac(
         "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
@@ -97,6 +177,7 @@ def user_payload(row: tuple[Any, ...]) -> dict[str, Any]:
     return {
         "id": row[0],
         "username": row[1],
+        "email": row[1],
         "displayName": row[2],
         "role": row[3],
         "appUserId": f"account-{row[0]}",
@@ -420,14 +501,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(error)})
                 return
 
-            username = str(data.get("username", "")).strip()
+            email = str(data.get("email") or data.get("username") or "").strip().lower()
             display_name = str(data.get("displayName", "")).strip()
             password = str(data.get("password", ""))
             role = str(data.get("role", "borrower"))
             approver_code = str(data.get("approverCode", ""))
 
-            if not USERNAME_PATTERN.fullmatch(username):
-                self.send_json(400, {"error": "用户名需为 3–32 位字母、数字或 . _ -"})
+            if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+                self.send_json(400, {"error": "请输入正确的邮箱地址"})
                 return
             if not 2 <= len(display_name) <= 40:
                 self.send_json(400, {"error": "姓名需为 2–40 个字符"})
@@ -455,7 +536,7 @@ class Handler(BaseHTTPRequestHandler):
                         VALUES (?, ?, ?, ?, ?, ?)
                         """,
                         (
-                            username,
+                            email,
                             display_name,
                             hash_password(password, salt),
                             base64.b64encode(salt).decode("ascii"),
@@ -465,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
                     )
                     user_id = int(cursor.lastrowid)
             except sqlite3.IntegrityError:
-                self.send_json(409, {"error": "用户名已存在"})
+                self.send_json(409, {"error": "该邮箱已注册"})
                 return
 
             token, _ = create_session(user_id)
@@ -474,7 +555,8 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "user": {
                         "id": user_id,
-                        "username": username,
+                        "username": email,
+                        "email": email,
                         "displayName": display_name,
                         "role": role,
                         "appUserId": f"account-{user_id}",
@@ -491,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(error)})
                 return
 
-            username = str(data.get("username", "")).strip()
+            email = str(data.get("email") or data.get("username") or "").strip().lower()
             password = str(data.get("password", ""))
             with connect_db() as connection:
                 row = connection.execute(
@@ -499,7 +581,7 @@ class Handler(BaseHTTPRequestHandler):
                     SELECT id, username, display_name, role, password_hash, password_salt
                     FROM users WHERE username = ?
                     """,
-                    (username,),
+                    (email,),
                 ).fetchone()
 
             valid = False
@@ -512,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TypeError):
                     valid = False
             if not valid:
-                self.send_json(401, {"error": "用户名或密码错误"})
+                self.send_json(401, {"error": "邮箱或密码错误"})
                 return
 
             token, _ = create_session(int(row[0]))
@@ -604,6 +686,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     init_db()
+    migrate_legacy_usernames()
+    ensure_super_accounts()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     if HOST == "0.0.0.0":
         print(f"Gallery & Asset 已启动：本机访问 http://127.0.0.1:{PORT}")
@@ -611,6 +695,10 @@ def main() -> None:
     else:
         print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
     print(f"数据文件：{safe_display_path(DB_PATH)}")
+    print("万能账号（均为邮箱登录）：")
+    for account in SUPER_ACCOUNTS:
+        role_name = "审批端" if account["role"] == "approver" else "借用人端"
+        print(f"  [{role_name}] {account['email']}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
