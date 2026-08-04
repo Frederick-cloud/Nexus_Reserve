@@ -184,6 +184,8 @@ For more information, see https://radix-ui.com/primitives/docs/components/${l.do
 
 
 
+
+
 <style id="pwc-design-system">
 /* ============================================================
    PwC Design System Override (injected)
@@ -363,9 +365,10 @@ aside{ background-color:#FFFFFF !important; }
 .nexus-nav-selected .text-slate-500{ color:#C44602 !important; }
 .nexus-nav-selected svg{ color:#C44602 !important; }
 
-/* ---------- 9. 右侧内容区底色 -> 白色（用户指定，去掉橙渐变） ---------- */
-.bg-\[\#f6f7fb\]{ background-color:#FFFFFF !important; background-image:none !important; }
-.min-h-screen.bg-\[\#f6f7fb\]{ background-color:#FFFFFF !important; background-image:none !important; }
+/* ---------- 9. 页面背景 -> 淡橙渐变（用户指定：整个页面背景淡橙渐变） ---------- */
+body{ background-color:#FFF7F1; background-image:linear-gradient(160deg,#FFFBF8 0%,#FFF3EA 50%,#FFEDE1 100%); background-attachment:fixed; }
+.bg-\[\#f6f7fb\]{ background-color:transparent !important; background-image:none !important; }
+.min-h-screen.bg-\[\#f6f7fb\]{ background-color:transparent !important; background-image:none !important; }
 
 /* ---------- 10. 卡片与容器质感 ---------- */
 .rounded-xl,.rounded-2xl,.rounded-3xl{ box-shadow:0 1px 2px rgba(16,24,40,.04); }
