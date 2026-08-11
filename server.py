@@ -5,19 +5,17 @@
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import json
 import os
 import re
-import secrets
 import sqlite3
-import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+
+import oidc_auth
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -29,29 +27,7 @@ DB_PATH = Path(
 # 如需限制为仅本机访问，可设置 ASSET_HOST=127.0.0.1。
 HOST = os.environ.get("ASSET_HOST", "0.0.0.0")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
-APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "admin123")
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
-SESSION_COOKIE = "nexus_session"
-SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
-PASSWORD_ITERATIONS = 240_000
-EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
-LEGACY_EMAIL_DOMAIN = "cn.pwc.com"
-
-# 每个系统（端）各有一个万能账号，统一使用邮箱登录。
-SUPER_ACCOUNTS = (
-    {
-        "email": "borrower.super@cn.pwc.com",
-        "display_name": "借用人万能账号",
-        "role": "borrower",
-        "password": "Borrower2026!",
-    },
-    {
-        "email": "approver.super@cn.pwc.com",
-        "display_name": "审批人万能账号",
-        "role": "approver",
-        "password": "Approver2026!",
-    },
-)
 
 
 def safe_display_path(path: Path) -> str:
@@ -62,9 +38,19 @@ def safe_display_path(path: Path) -> str:
         return path.name
 
 
-def connect_db() -> sqlite3.Connection:
+@contextmanager
+def connect_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return sqlite3.connect(DB_PATH, timeout=10)
+    connection = sqlite3.connect(DB_PATH, timeout=10)
+    connection.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def init_db() -> None:
@@ -97,107 +83,7 @@ def init_db() -> None:
         connection.execute(
             "CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id)"
         )
-
-
-def migrate_legacy_usernames() -> None:
-    """把历史的用户名账号统一迁移为邮箱形式登录。"""
-    with connect_db() as connection:
-        connection.execute(
-            "UPDATE users SET username = lower(username) WHERE username NOT LIKE '%@%'"
-        )
-        rows = connection.execute("SELECT id, username FROM users").fetchall()
-        existing = {row[0].lower() for row in connection.execute("SELECT username FROM users")}
-        for user_id, username in rows:
-            if not username:
-                continue
-            if username.endswith("@nexusreserve.com"):
-                candidate = username[: -len("nexusreserve.com")] + LEGACY_EMAIL_DOMAIN
-                suffix = 1
-                while candidate in existing:
-                    suffix += 1
-                    candidate = f"{username.split('@')[0]}{suffix}@{LEGACY_EMAIL_DOMAIN}"
-                existing.discard(username.lower())
-                existing.add(candidate)
-                connection.execute(
-                    "UPDATE users SET username = ? WHERE id = ?", (candidate, user_id)
-                )
-                continue
-            if "@" in username:
-                continue
-            candidate = f"{username.lower()}@{LEGACY_EMAIL_DOMAIN}"
-            suffix = 1
-            while candidate in existing:
-                suffix += 1
-                candidate = f"{username.lower()}{suffix}@{LEGACY_EMAIL_DOMAIN}"
-            existing.add(candidate)
-            connection.execute(
-                "UPDATE users SET username = ? WHERE id = ?", (candidate, user_id)
-            )
-
-
-def ensure_super_accounts() -> None:
-    """为每个端预置一个万能账号（已存在则跳过，不重置密码）。"""
-    with connect_db() as connection:
-        for account in SUPER_ACCOUNTS:
-            row = connection.execute(
-                "SELECT id FROM users WHERE username = ?", (account["email"],)
-            ).fetchone()
-            if row:
-                continue
-            salt = secrets.token_bytes(16)
-            connection.execute(
-                """
-                INSERT INTO users
-                    (username, display_name, password_hash, password_salt, role, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    account["email"],
-                    account["display_name"],
-                    hash_password(account["password"], salt),
-                    base64.b64encode(salt).decode("ascii"),
-                    account["role"],
-                    int(time.time()),
-                ),
-            )
-
-
-def hash_password(password: str, salt: bytes) -> str:
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
-    )
-    return base64.b64encode(digest).decode("ascii")
-
-
-def session_hash(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-def user_payload(row: tuple[Any, ...]) -> dict[str, Any]:
-    return {
-        "id": row[0],
-        "username": row[1],
-        "email": row[1],
-        "displayName": row[2],
-        "role": row[3],
-        "appUserId": f"account-{row[0]}",
-    }
-
-
-def create_session(user_id: int) -> tuple[str, str]:
-    token = secrets.token_urlsafe(32)
-    expires_at = int(time.time()) + SESSION_TTL_SECONDS
-    with connect_db() as connection:
-        connection.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-            (session_hash(token), user_id, expires_at),
-        )
-        connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (int(time.time()),))
-    cookie = (
-        f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; "
-        f"Max-Age={SESSION_TTL_SECONDS}"
-    )
-    return token, cookie
+    oidc_auth.init_schema(DB_PATH)
 
 
 def load_state() -> Any:
@@ -220,26 +106,34 @@ PROTECTED_KEYS = (
     "kits",
     "rules",
     "commentators",
+    "galleryServices",
     "missingReports",
     "liabilities",
 )
-# 借用人不得自行抬升的状态（防止自我审批/自我取货）。
-BORROWER_BLOCKED_STATUSES = {"approved", "picked", "accountability", "returned"}
-
-
-def _sanitize_borrower_item(incoming: Any, current: Any, owner_field: str) -> Any:
+def _sanitize_borrower_item(
+    incoming: Any, current: Any, owner_field: str, app_user_id: str
+) -> Any:
     """限制借用人对自身记录的改动，禁止状态抬升。"""
     if not isinstance(incoming, dict):
         return current
     if not isinstance(current, dict):
         # 借用人新建的记录只允许 pending 起步。
         created = dict(incoming)
+        created[owner_field] = app_user_id
         created["status"] = "pending"
         return created
+    if current.get(owner_field) != app_user_id:
+        return current
     merged = dict(incoming)
+    for immutable in ("id", owner_field, "targetType", "targetId"):
+        if immutable in current:
+            merged[immutable] = current[immutable]
     incoming_status = merged.get("status")
     current_status = current.get("status")
-    if incoming_status in BORROWER_BLOCKED_STATUSES and incoming_status != current_status:
+    allowed_cancellation = incoming_status == "cancelled" and current_status in {
+        "pending", "approved"
+    }
+    if incoming_status != current_status and not allowed_cancellation:
         merged["status"] = current_status
     return merged
 
@@ -303,9 +197,10 @@ def merge_borrower_state(current: Any, incoming: Any, app_user_id: str) -> dict:
         for item in incoming.get(field, []) or []:
             if not isinstance(item, dict) or "id" not in item:
                 continue
-            if item.get(owner_field) == app_user_id:
+            previous = current_items.get(item["id"])
+            if previous is None or previous.get(owner_field) == app_user_id:
                 merged_items[item["id"]] = _sanitize_borrower_item(
-                    item, current_items.get(item["id"]), owner_field
+                    item, previous, owner_field, app_user_id
                 )
         merged[field] = list(merged_items.values())
 
@@ -324,7 +219,42 @@ def merge_borrower_state(current: Any, incoming: Any, app_user_id: str) -> dict:
     return merged
 
 
+def filter_state_for_user(state: Any, app_user_id: str) -> Any:
+    """user 只获取自己的预约、场地申请和追责记录。"""
+    if not isinstance(state, dict):
+        return state
+    filtered = dict(state)
+    ownership = {
+        "bookings": "borrowerId",
+        "reservations": "applicantId",
+        "missingReports": "borrowerId",
+        "liabilities": "borrowerId",
+    }
+    for collection, owner_field in ownership.items():
+        value = state.get(collection)
+        if isinstance(value, list):
+            filtered[collection] = [
+                item for item in value
+                if isinstance(item, dict) and item.get(owner_field) == app_user_id
+            ]
+    return filtered
+
+
 class Handler(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-") -> None:
+        # callback query 包含一次性 code/state，访问日志只记录 path。
+        oidc_auth.LOGGER.info("%s %s -> %s", self.command, urlparse(self.path).path, code)
+
+    def send_security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'",
+        )
+
     def send_json(
         self, status: int, data: Any, headers: dict[str, str] | None = None
     ) -> None:
@@ -333,10 +263,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
+        self.send_security_headers()
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(payload)
+
+    def send_redirect(
+        self, location: str, headers: dict[str, str] | None = None
+    ) -> None:
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_security_headers()
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
 
     def read_json_body(self) -> dict[str, Any]:
         try:
@@ -353,31 +295,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("请求内容必须是 JSON 对象")
         return payload
 
-    def session_token(self) -> str | None:
-        # 只使用每个浏览器标签页独立的 Authorization token。
-        # 不再回退到共享 cookie，否则所有标签页都会共享同一个账号。
-        auth_header = self.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
-            if token:
-                return token
-        return None
-
     def current_user(self) -> dict[str, Any] | None:
-        token = self.session_token()
-        if not token:
-            return None
-        with connect_db() as connection:
-            row = connection.execute(
-                """
-                SELECT users.id, users.username, users.display_name, users.role
-                FROM sessions
-                JOIN users ON users.id = sessions.user_id
-                WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-                """,
-                (session_hash(token), int(time.time())),
-            ).fetchone()
-        return user_payload(row) if row else None
+        return oidc_auth.current_user(self, DB_PATH)
 
     def require_user(self) -> dict[str, Any] | None:
         user = self.current_user()
@@ -388,34 +307,55 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
 
+        if path == "/api/auth/login":
+            oidc_auth.start_login(self, DB_PATH)
+            return
+
+        if path == "/api/auth/callback":
+            oidc_auth.finish_login(self, DB_PATH)
+            return
+
         if path == "/api/auth/me":
             user = self.current_user()
             if user is None:
                 self.send_json(401, {"error": "未登录"})
             else:
-                self.send_json(
-                    200, {"user": user, "token": self.session_token() or ""}
-                )
+                self.send_json(200, {"user": user})
             return
 
         if path == "/api/users":
-            if self.require_user() is None:
+            user = self.require_user()
+            if user is None:
+                return
+            if user.get("role") != "super":
+                self.send_json(403, {"error": "禁止访问账号列表"})
                 return
             with connect_db() as connection:
                 rows = connection.execute(
-                    "SELECT id, username, display_name, role FROM users ORDER BY id"
+                    """SELECT central_user_id,email,display_name,legacy_principal_key
+                       FROM identity_links ORDER BY email"""
                 ).fetchall()
-            users = [user_payload(row) for row in rows]
+            users = [
+                {
+                    "id": row[0], "email": row[1], "displayName": row[2],
+                    "appUserId": row[3],
+                }
+                for row in rows
+            ]
             self.send_json(200, {"users": users})
             return
 
         if path == "/api/state":
-            if self.require_user() is None:
+            user = self.require_user()
+            if user is None:
                 return
             try:
-                self.send_json(200, load_state())
-            except (json.JSONDecodeError, sqlite3.Error) as error:
-                self.send_json(500, {"error": f"读取数据失败：{error}"})
+                state = load_state()
+                if user.get("role") == "user":
+                    state = filter_state_for_user(state, user.get("appUserId", ""))
+                self.send_json(200, state)
+            except (json.JSONDecodeError, sqlite3.Error):
+                self.send_json(500, {"error": "读取数据失败"})
             return
 
         if path == "/health":
@@ -429,26 +369,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(404, {"error": "应用入口文件不存在"})
                 return
 
-            # 收集所有需要注入 Qi 数组的额外用户（数据库用户 + 评论员）
-            all_extra = []
+            # 只注入当前 user 本人；pmo/super 可获取业务追责所需的姓名，不含邮箱和权限信息。
+            all_extra: list[dict[str, Any]] = []
             known_ids = set(re.findall(r'"id":"([^"]+)"', payload))
-
-            # 数据库注册用户
-            with connect_db() as connection:
-                rows = connection.execute(
-                    "SELECT id, username, display_name, role FROM users ORDER BY id"
-                ).fetchall()
-            for row in rows:
-                uid = f"account-{row[0]}"
-                if uid not in known_ids:
-                    known_ids.add(uid)
-                    all_extra.append(
-                        '{"id":"' + uid + '","name":"' + row[2]
-                        + '","role":"' + row[3]
-                        + '","department":"","avatar":"'
-                        + chr(0x1F9D1) + chr(0x200D) + chr(0x1F4BC)
-                        + '","appUserId":"' + uid + '"}'
-                    )
+            current = self.current_user()
+            if current:
+                if current.get("role") in {"pmo", "super"}:
+                    with connect_db() as connection:
+                        rows = connection.execute(
+                            "SELECT legacy_principal_key,display_name FROM identity_links ORDER BY display_name"
+                        ).fetchall()
+                else:
+                    rows = [(current["appUserId"], current["displayName"])]
+                for principal, display_name in rows:
+                    if principal not in known_ids:
+                        known_ids.add(principal)
+                        all_extra.append(
+                            {
+                                "id": principal, "name": display_name, "role": "内部用户",
+                                "department": "", "avatar": "🧑‍💼", "appUserId": principal,
+                            }
+                        )
 
             # state 中配置的评论员（带 isGuide 标记）
             try:
@@ -463,21 +404,23 @@ class Handler(BaseHTTPRequestHandler):
                                 ensure_ascii=False,
                             )
                             all_extra.append(
-                                '{"id":"' + cid
-                                + '","name":"' + commentator.get("name", "")
-                                + '","role":"' + commentator.get("role", "展览讲解员")
-                                + '","department":"' + commentator.get("department", "品牌部")
-                                + '","avatar":"' + commentator.get("avatar", chr(0x1F9D1) + chr(0x200D) + chr(0x1F4BC))
-                                + '","isGuide":true,"languages":' + langs_json
-                                + '}'
+                                {
+                                    "id": cid, "name": commentator.get("name", ""),
+                                    "role": commentator.get("role", "展览讲解员"),
+                                    "department": commentator.get("department", "品牌部"),
+                                    "avatar": commentator.get("avatar", "🧑‍💼"),
+                                    "isGuide": True,
+                                    "languages": json.loads(langs_json),
+                                }
                             )
             except Exception:
                 pass
 
             if all_extra:
+                encoded = json.dumps(all_extra, ensure_ascii=False, separators=(",", ":"))[1:-1]
                 payload = payload.replace(
                     "}],mw=Qi.filter",
-                    "}," + ",".join(all_extra) + "],mw=Qi.filter",
+                    "}," + encoded + "],mw=Qi.filter",
                     1,
                 )
 
@@ -485,6 +428,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload_bytes)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_security_headers()
             self.end_headers()
             self.wfile.write(payload_bytes)
             return
@@ -494,136 +439,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
 
-        if path == "/api/auth/register":
-            try:
-                data = self.read_json_body()
-            except ValueError as error:
-                self.send_json(400, {"error": str(error)})
-                return
-
-            email = str(data.get("email") or data.get("username") or "").strip().lower()
-            display_name = str(data.get("displayName", "")).strip()
-            password = str(data.get("password", ""))
-            role = str(data.get("role", "borrower"))
-            approver_code = str(data.get("approverCode", ""))
-
-            if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
-                self.send_json(400, {"error": "请输入正确的邮箱地址"})
-                return
-            if not 2 <= len(display_name) <= 40:
-                self.send_json(400, {"error": "姓名需为 2–40 个字符"})
-                return
-            if len(password) < 8:
-                self.send_json(400, {"error": "密码至少需要 8 位"})
-                return
-            if role not in {"borrower", "approver"}:
-                self.send_json(400, {"error": "账号角色无效"})
-                return
-            if role == "approver" and (
-                not APPROVER_CODE
-                or not hmac.compare_digest(approver_code, APPROVER_CODE)
-            ):
-                self.send_json(403, {"error": "审批人注册码无效或服务端尚未配置"})
-                return
-
-            salt = secrets.token_bytes(16)
-            try:
-                with connect_db() as connection:
-                    cursor = connection.execute(
-                        """
-                        INSERT INTO users
-                            (username, display_name, password_hash, password_salt, role, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            email,
-                            display_name,
-                            hash_password(password, salt),
-                            base64.b64encode(salt).decode("ascii"),
-                            role,
-                            int(time.time()),
-                        ),
-                    )
-                    user_id = int(cursor.lastrowid)
-            except sqlite3.IntegrityError:
-                self.send_json(409, {"error": "该邮箱已注册"})
-                return
-
-            token, _ = create_session(user_id)
-            self.send_json(
-                201,
-                {
-                    "user": {
-                        "id": user_id,
-                        "username": email,
-                        "email": email,
-                        "displayName": display_name,
-                        "role": role,
-                        "appUserId": f"account-{user_id}",
-                    },
-                    "token": token,
-                },
-            )
-            return
-
-        if path == "/api/auth/login":
-            try:
-                data = self.read_json_body()
-            except ValueError as error:
-                self.send_json(400, {"error": str(error)})
-                return
-
-            email = str(data.get("email") or data.get("username") or "").strip().lower()
-            password = str(data.get("password", ""))
-            with connect_db() as connection:
-                row = connection.execute(
-                    """
-                    SELECT id, username, display_name, role, password_hash, password_salt
-                    FROM users WHERE username = ?
-                    """,
-                    (email,),
-                ).fetchone()
-
-            valid = False
-            if row:
-                try:
-                    salt = base64.b64decode(row[5])
-                    valid = hmac.compare_digest(
-                        hash_password(password, salt), row[4]
-                    )
-                except (ValueError, TypeError):
-                    valid = False
-            if not valid:
-                self.send_json(401, {"error": "邮箱或密码错误"})
-                return
-
-            token, _ = create_session(int(row[0]))
-            self.send_json(
-                200,
-                {
-                    "user": user_payload((row[0], row[1], row[2], row[3])),
-                    "token": token,
-                },
-            )
+        if path in {"/api/auth/register", "/api/auth/login"}:
+            self.send_json(410, {"error": "本地账号登录与注册已停用，请使用统一账号登录"})
             return
 
         if path == "/api/auth/logout":
-            token = self.session_token()
-            if token:
-                with connect_db() as connection:
-                    connection.execute(
-                        "DELETE FROM sessions WHERE token_hash = ?",
-                        (session_hash(token),),
-                    )
-            self.send_json(
-                200,
-                {"ok": True},
-                {
-                    "Set-Cookie": (
-                        f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
-                    )
-                },
-            )
+            oidc_auth.logout(self, DB_PATH)
             return
 
         self.send_json(404, {"error": "资源不存在"})
@@ -644,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(content_length))
+        self.send_header("Cache-Control", "no-store")
+        self.send_security_headers()
         self.end_headers()
 
     def do_PUT(self) -> None:
@@ -661,33 +484,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(error)})
             return
 
-        # 审批人可信，允许整体覆盖；借用人仅能写入自己的预约/场地记录。
-        if user.get("role") == "approver":
-            save_state(data)
-        else:
-            try:
-                merged = merge_borrower_state(load_state(), data, user.get("appUserId"))
-            except sqlite3.Error as error:
-                self.send_json(500, {"error": f"读取数据失败：{error}"})
-                return
-            data = merged
-
         try:
-            save_state(data)
-        except sqlite3.Error as error:
-            self.send_json(500, {"error": f"保存数据失败：{error}"})
+            with connect_db() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute("SELECT data FROM state WHERE id=1").fetchone()
+                current = json.loads(row[0]) if row else {}
+                if user.get("role") in {"pmo", "super"}:
+                    updated = data
+                elif user.get("role") == "user":
+                    updated = merge_borrower_state(current, data, user.get("appUserId", ""))
+                else:
+                    raise PermissionError("未授权角色")
+                payload = json.dumps(updated, ensure_ascii=False, separators=(",", ":"))
+                connection.execute(
+                    "INSERT INTO state(id,data) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+                    (payload,),
+                )
+        except PermissionError:
+            self.send_json(403, {"error": "禁止修改业务数据"})
+            return
+        except (sqlite3.Error, json.JSONDecodeError):
+            self.send_json(500, {"error": "保存数据失败"})
             return
 
         self.send_json(200, {"ok": True})
 
-    def log_message(self, message_format: str, *args: object) -> None:
-        print(f"{self.address_string()} - {message_format % args}")
-
-
 def main() -> None:
+    oidc_auth.validate_configuration()
     init_db()
-    migrate_legacy_usernames()
-    ensure_super_accounts()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     if HOST == "0.0.0.0":
         print(f"Gallery & Asset 已启动：本机访问 http://127.0.0.1:{PORT}")
@@ -695,10 +519,7 @@ def main() -> None:
     else:
         print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
     print(f"数据文件：{safe_display_path(DB_PATH)}")
-    print("万能账号（均为邮箱登录）：")
-    for account in SUPER_ACCOUNTS:
-        role_name = "审批端" if account["role"] == "approver" else "借用人端"
-        print(f"  [{role_name}] {account['email']}")
+    print(f"统一账号中心：{oidc_auth.OIDC_ISSUER}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

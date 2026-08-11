@@ -1,0 +1,2 @@
+cryptography==50.0.0
+joserfc==1.7.4

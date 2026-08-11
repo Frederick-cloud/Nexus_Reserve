@@ -1,80 +1,67 @@
-# Gallery & Asset 场地租借与资产管理平台
+# Nexus Reserve
 
-这是一个可在本地直接运行的单页应用原型，覆盖场地预约、审批、资产目录、
-套件借还、库存状态和新增资产等流程。前端已打包为单个 HTML 文件，后端使用
-Python 标准库提供 HTTP 服务，并将完整业务状态保存到 SQLite。
+Nexus Reserve 使用统一账号与权限中心登录。本地密码登录、公开注册、审批人注册码和演示万能账号已停用。
 
-## 项目结构
+## 安全模型
 
-```text
-.
-├── app/
-│   └── index.html              # 已打包的前端应用
-├── data/
-│   └── asset_management.db     # SQLite 业务数据
-├── docs/
-│   ├── 资产管理.docx
-│   └── 资产管理和场地租借的系统网站要求.docx
-├── server.py                   # 本地 Web 与数据接口服务
-├── .gitignore
-└── README.md
-```
+- 身份认证：统一账号中心，OIDC Authorization Code Flow + PKCE S256。
+- 角色授权：`super`、`pmo`、`user`，每个账号只有一个角色。
+- 系统范围：只有获得 `nexus-reserve` grant 的账号可登录。
+- 业务权限：`super/pmo` 拥有原 approver 权限；`user` 只读写自己的预约、借用和追责记录。
+- 会话：浏览器只保存 HttpOnly/SameSite Cookie；OIDC Token 加密保存在 Nexus 服务端。
+- 立即失效：每次请求通过 UserInfo 校验账号状态、系统 grant 和 `role_version`。
 
-## 运行
-
-项目仅需要 Python 3，无需安装第三方依赖：
+## 安装与启动
 
 ```bash
-python3 server.py
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+set -a; source .env; set +a
+.venv/bin/python server.py
 ```
 
-服务默认监听所有 IPv4 网卡。本机访问 <http://127.0.0.1:3000>；同一局域网内
-的其他设备可通过 `http://本机局域网IP:3000` 访问。例如本机 IP 为
-`192.168.8.163` 时，访问 `http://192.168.8.163:3000`。
+本地可使用 HTTP；生产必须使用 HTTPS 并设置 `NEXUS_COOKIE_SECURE=1`。真实 secret、私钥、密码和 Token 不得写入仓库。
 
-首次进入会显示角色登录页：
+## 数据迁移
 
-- 借用人端：预约 Gallery、浏览资产和提交借用申请
-- 审批端：审批申请、追踪归还、配置规则和维护资产列表；也可像借用人一样
-  预约场地、借用资产（侧边栏含"借用人工作区"）
+统一中心的 `migrate_nexus_accounts` 命令执行：
 
-所有账号统一使用**邮箱**登录（不再使用用户名）。历史用户名账号在服务启动时
-自动迁移为 `<原用户名小写>@cn.pwc.com`，密码不变。借用人可以直接注册
-（邮箱格式校验）；审批人注册需要服务端配置的注册码。启动时通过环境变量设置：
+- `borrower -> user`
+- `approver -> pmo`
+- 仅显式通过一次性 `bootstrap_super` 建立的邮箱为 `super`
+- 建立 `account-{id} -> 统一 UUID` 映射
+- 不改写 `state.data` 中的历史预约、借用、图片、责任人和追责记录
+- 可重复执行，不重复创建账号或映射
+
+正式迁移前必须使用 SQLite `.backup` 创建一致性备份，先不带 `--apply` 预检。
+
+OIDC 切换和回滚窗口验收后，退役 Nexus 旧凭据：
 
 ```bash
-ASSET_APPROVER_CODE='请替换为内部注册码' python3 server.py
+# 默认只预检
+.venv/bin/python scripts/retire_local_credentials.py \
+  --db data/asset_management.db --backup-dir data/backups
+
+# 高风险切换步骤：脚本先自动备份，然后在事务中退役凭据
+.venv/bin/python scripts/retire_local_credentials.py \
+  --db data/asset_management.db --backup-dir data/backups \
+  --apply --confirm RETIRE_NEXUS_LOCAL_CREDENTIALS
 ```
 
-每个端各有一个**万能账号**（启动时自动创建，登录页也有提示，可直接试用）：
-
-- 借用人端：`borrower.super@cn.pwc.com` / `Borrower2026!`
-- 审批端：`approver.super@cn.pwc.com` / `Approver2026!`
-
-各端权限类型清单见 `docs/权限类型与账号说明.md`。
-
-密码使用 PBKDF2-SHA256 加盐哈希保存，登录会话通过 HttpOnly Cookie 维持。
-
-审批端的“资产列表”支持添加资产、将空闲资产设为不可外借、恢复外借和删除。
-存在待审批、待取货或借用中记录的资产会锁定管理操作，避免破坏进行中的流程。
-
-可通过环境变量调整监听地址、端口和数据库位置。若只允许本机访问，将监听地址
-设置为 `127.0.0.1`：
+## 测试
 
 ```bash
-ASSET_HOST=127.0.0.1 ASSET_PORT=8080 ASSET_DB_PATH=/path/to/data.db python3 server.py
+.venv/bin/python tests/test_auth.py -v
+.venv/bin/python -m pip check
+.venv/bin/python scripts/patch_frontend_oidc.py app/index.html app/index.html.tmpl
 ```
 
-## 接口
+## 回滚
 
-- `GET /`：前端应用
-- `GET /health`：健康检查
-- `GET /api/state`：读取业务状态
-- `PUT /api/state`：以 JSON 覆盖保存业务状态
+1. 停止入口流量，保留事故时点数据库。
+2. 部署切换前的 Nexus 版本。
+3. 使用切换前备份的副本恢复，不覆盖事故现场文件。
+4. 如果旧凭据已退役，只能使用退役脚本生成的备份恢复，或在统一中心重置密码。
 
-## 当前架构说明
-
-当前前端是不可直接维护的生产构建产物，React 组件、样式及依赖均内嵌在
-`app/index.html` 中。SQLite 只保存一条完整 JSON 状态，适合演示和小规模单机
-使用，但不适合多人并发、细粒度查询或审计。后续功能开发宜找回原始前端源码，
-并将预约、资产和用户等数据拆分为独立数据表。
+生产反向代理和 APM 必须对 OIDC authorize/logout/callback 路径禁止记录 query string。
