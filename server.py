@@ -30,6 +30,29 @@ DB_PATH = Path(
 HOST = os.environ.get("ASSET_HOST", "0.0.0.0")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
 APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "admin123")
+# 公网访问地址（如 Cloudflare 隧道地址）。设置后所有设备二维码优先使用该地址，
+# 供微信等手机网络直接打开。
+PUBLIC_URL = os.environ.get("ASSET_PUBLIC_URL", "").strip().rstrip("/")
+
+
+def detect_lan_ip() -> str:
+    """获取本机局域网 IPv4 地址（UDP 出向探测，不真正发包）。"""
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("223.5.5.5", 53))
+            return sock.getsockname()[0]
+    except OSError:
+        return ""
+
+
+# 未显式配置公网地址时，二维码自动使用本机局域网地址：
+# 地址固定不变，打印出来的二维码可长期使用（仅限同局域网设备）。
+if not PUBLIC_URL and HOST not in ("127.0.0.1", "localhost"):
+    _lan_ip = detect_lan_ip()
+    if _lan_ip:
+        PUBLIC_URL = f"http://{_lan_ip}:{PORT}"
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 SESSION_COOKIE = "nexus_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -429,6 +452,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(404, {"error": "应用入口文件不存在"})
                 return
 
+            if PUBLIC_URL:
+                payload = payload.replace(
+                    "<head>",
+                    "<head><script>window.__ASSET_PUBLIC_URL__="
+                    + json.dumps(PUBLIC_URL)
+                    + ";</script>",
+                    1,
+                )
+
             # 收集所有需要注入 Qi 数组的额外用户（数据库用户 + 评论员）
             all_extra = []
             known_ids = set(re.findall(r'"id":"([^"]+)"', payload))
@@ -694,6 +726,11 @@ def main() -> None:
         print(f"局域网访问：http://<本机局域网IP>:{PORT}")
     else:
         print(f"Gallery & Asset 已启动：http://{HOST}:{PORT}")
+    if PUBLIC_URL:
+        print(f"二维码地址：{PUBLIC_URL}（页面内所有二维码使用该地址）")
+        if PUBLIC_URL.startswith("http://"):
+            print("提示：局域网地址仅同 WiFi/网线的设备可打开；微信扫一扫会屏蔽内网地址，")
+            print("      请用手机自带相机或浏览器 App 扫码（或运行 start_wx.py 走公网隧道）。")
     print(f"数据文件：{safe_display_path(DB_PATH)}")
     print("万能账号（均为邮箱登录）：")
     for account in SUPER_ACCOUNTS:

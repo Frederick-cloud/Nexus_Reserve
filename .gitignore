@@ -7,3 +7,5 @@ __pycache__/
 *.db-shm
 *.db-wal
 data/backups/
+cloudflared.exe
+cloudflared.download
