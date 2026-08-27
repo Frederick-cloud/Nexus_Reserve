@@ -12,8 +12,11 @@ import json
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
+import threading
 import time
+from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,17 @@ DB_PATH = Path(
 HOST = os.environ.get("ASSET_HOST", "0.0.0.0")
 PORT = int(os.environ.get("ASSET_PORT", "3000"))
 APPROVER_CODE = os.environ.get("ASSET_APPROVER_CODE", "admin123")
+# 忘记密码的邮箱验证码：SMTP 配置。未配置 ASSET_SMTP_HOST 时验证码仅打印到服务端
+# 控制台（演示模式），不发送邮件。
+SMTP_HOST = os.environ.get("ASSET_SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("ASSET_SMTP_PORT", "465"))
+SMTP_USER = os.environ.get("ASSET_SMTP_USER", "").strip()
+SMTP_PASS = os.environ.get("ASSET_SMTP_PASS", "")
+SMTP_FROM = os.environ.get("ASSET_SMTP_FROM", "").strip() or SMTP_USER
+RESET_CODE_TTL_SECONDS = 10 * 60
+RESET_CODE_COOLDOWN_SECONDS = 60
+RESET_CODE_HOURLY_LIMIT = 5
+RESET_CODE_MAX_ATTEMPTS = 5
 # 公网访问地址（如 Cloudflare 隧道地址）。设置后所有设备二维码优先使用该地址，
 # 供微信等手机网络直接打开。
 PUBLIC_URL = os.environ.get("ASSET_PUBLIC_URL", "").strip().rstrip("/")
@@ -47,12 +61,32 @@ def detect_lan_ip() -> str:
         return ""
 
 
-# 未显式配置公网地址时，二维码自动使用本机局域网地址：
-# 地址固定不变，打印出来的二维码可长期使用（仅限同局域网设备）。
-if not PUBLIC_URL and HOST not in ("127.0.0.1", "localhost"):
-    _lan_ip = detect_lan_ip()
-    if _lan_ip:
-        PUBLIC_URL = f"http://{_lan_ip}:{PORT}"
+# 显式配置的公网地址（环境变量/隧道）固定使用；未配置时每次请求动态探测本机
+# 当前局域网 IP——避免换网络/路由器重新分配 IP 后二维码失效，无需重启服务。
+# ASSET_QR_MODE=hostname 时二维码改用 http://<主机名>.local 地址：主机名永不
+# 变化，打印出来的二维码长期有效（要求手机能解析 mDNS，可先用手机浏览器打开
+# http://<主机名>.local:3000 测试）。
+CONFIGURED_PUBLIC_URL = PUBLIC_URL
+QR_MODE = os.environ.get("ASSET_QR_MODE", "ip").strip().lower()
+
+
+def current_public_url() -> str:
+    """二维码使用的地址：优先显式配置的公网地址，其次主机名，最后当前局域网 IP。"""
+    if CONFIGURED_PUBLIC_URL:
+        return CONFIGURED_PUBLIC_URL
+    if HOST in ("127.0.0.1", "localhost"):
+        return ""
+    if QR_MODE == "hostname":
+        import socket
+
+        try:
+            name = socket.gethostname().split(".")[0].strip().lower()
+        except OSError:
+            name = ""
+        if name:
+            return f"http://{name}.local:{PORT}"
+    ip = detect_lan_ip()
+    return f"http://{ip}:{PORT}" if ip else ""
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 SESSION_COOKIE = "nexus_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -119,6 +153,17 @@ def init_db() -> None:
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id)"
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reset_codes (
+                email TEXT PRIMARY KEY COLLATE NOCASE,
+                code_hash TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
+            )
+            """
         )
 
 
@@ -190,6 +235,43 @@ def hash_password(password: str, salt: bytes) -> str:
         "sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS
     )
     return base64.b64encode(digest).decode("ascii")
+
+
+def send_reset_email(email: str, code: str) -> bool:
+    """发送密码重置验证码邮件。未配置 SMTP 时降级为控制台打印（演示模式）。
+
+    返回 True 表示已通过邮件发送，False 表示仅控制台打印。
+    """
+    if not SMTP_HOST:
+        print(f"[演示模式] 未配置 ASSET_SMTP_HOST，验证码打印如下 -> {email}: {code}")
+        return False
+
+    def worker() -> None:
+        message = EmailMessage()
+        message["From"] = SMTP_FROM or SMTP_USER
+        message["To"] = email
+        message["Subject"] = "【Nexus Reserve】密码重置验证码"
+        message.set_content(
+            f"你的密码重置验证码为：{code}\n\n"
+            f"验证码 {RESET_CODE_TTL_SECONDS // 60} 分钟内有效，请输入到重置页面完成修改。\n"
+            "如非本人操作，请忽略本邮件。"
+        )
+        try:
+            if SMTP_PORT == 465:
+                server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=20)
+            else:
+                server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20)
+                server.starttls()
+            with server:
+                if SMTP_USER:
+                    server.login(SMTP_USER, SMTP_PASS)
+                server.send_message(message)
+            print(f"重置验证码邮件已发送：{email}")
+        except Exception as error:  # noqa: BLE001
+            print(f"验证码邮件发送失败：{error}")
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True
 
 
 def session_hash(token: str) -> str:
@@ -460,6 +542,16 @@ class Handler(BaseHTTPRequestHandler):
                     + ";</script>",
                     1,
                 )
+            else:
+                live_public_url = current_public_url()
+                if live_public_url:
+                    payload = payload.replace(
+                        "<head>",
+                        "<head><script>window.__ASSET_PUBLIC_URL__="
+                        + json.dumps(live_public_url)
+                        + ";</script>",
+                        1,
+                    )
 
             # 收集所有需要注入 Qi 数组的额外用户（数据库用户 + 评论员）
             all_extra = []
@@ -639,6 +731,116 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/auth/forgot":
+            try:
+                data = self.read_json_body()
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)})
+                return
+
+            email = str(data.get("email") or "").strip().lower()
+            if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+                self.send_json(400, {"error": "请输入正确的邮箱地址"})
+                return
+
+            message = "如果该邮箱已注册，验证码已发送，10 分钟内有效"
+            now = int(time.time())
+            with connect_db() as connection:
+                connection.execute(
+                    "DELETE FROM reset_codes WHERE expires_at <= ?", (now,)
+                )
+                recent = connection.execute(
+                    "SELECT created_at FROM reset_codes WHERE email = ? AND created_at > ?",
+                    (email, now - 3600),
+                ).fetchall()
+                within_cooldown = recent and (
+                    now - max(row[0] for row in recent) < RESET_CODE_COOLDOWN_SECONDS
+                )
+                if len(recent) < RESET_CODE_HOURLY_LIMIT and not within_cooldown:
+                    exists = connection.execute(
+                        "SELECT id FROM users WHERE username = ?", (email,)
+                    ).fetchone()
+                    if exists:
+                        code = f"{secrets.randbelow(1_000_000):06d}"
+                        connection.execute(
+                            """
+                            INSERT OR REPLACE INTO reset_codes
+                                (email, code_hash, expires_at, created_at, attempts)
+                            VALUES (?, ?, ?, ?, 0)
+                            """,
+                            (
+                                email,
+                                hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                                now + RESET_CODE_TTL_SECONDS,
+                                now,
+                            ),
+                        )
+                        send_reset_email(email, code)
+            self.send_json(200, {"ok": True, "message": message})
+            return
+
+        if path == "/api/auth/reset":
+            try:
+                data = self.read_json_body()
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)})
+                return
+
+            email = str(data.get("email") or "").strip().lower()
+            code = str(data.get("code") or "").strip()
+            password = str(data.get("password", ""))
+
+            if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+                self.send_json(400, {"error": "请输入正确的邮箱地址"})
+                return
+            if not re.fullmatch(r"\d{4,8}", code):
+                self.send_json(400, {"error": "验证码格式无效"})
+                return
+            if len(password) < 8:
+                self.send_json(400, {"error": "新密码至少需要 8 位"})
+                return
+
+            now = int(time.time())
+            error = ""
+            with connect_db() as connection:
+                row = connection.execute(
+                    "SELECT code_hash, attempts FROM reset_codes WHERE email = ? AND expires_at > ?",
+                    (email, now),
+                ).fetchone()
+                if row is None:
+                    error = "验证码无效或已过期，请重新发送"
+                elif row[1] >= RESET_CODE_MAX_ATTEMPTS:
+                    error = "验证码尝试次数过多，请重新发送"
+                elif not hmac.compare_digest(
+                    hashlib.sha256(code.encode("utf-8")).hexdigest(), row[0]
+                ):
+                    connection.execute(
+                        "UPDATE reset_codes SET attempts = attempts + 1 WHERE email = ?",
+                        (email,),
+                    )
+                    error = "验证码错误"
+                else:
+                    user_row = connection.execute(
+                        "SELECT id FROM users WHERE username = ?", (email,)
+                    ).fetchone()
+                    if user_row is None:
+                        error = "该邮箱未注册"
+                    else:
+                        salt = secrets.token_bytes(16)
+                        connection.execute(
+                            "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?",
+                            (hash_password(password, salt), base64.b64encode(salt).decode("ascii"), user_row[0]),
+                        )
+                        connection.execute("DELETE FROM reset_codes WHERE email = ?", (email,))
+                        connection.execute(
+                            "DELETE FROM sessions WHERE user_id = ?", (user_row[0],)
+                        )
+            if error:
+                self.send_json(400, {"error": error})
+            else:
+                self.send_json(200, {"ok": True, "message": "密码已重置，请使用新密码登录"})
+            return
+
         if path == "/api/auth/logout":
             token = self.session_token()
             if token:
@@ -731,6 +933,12 @@ def main() -> None:
         if PUBLIC_URL.startswith("http://"):
             print("提示：局域网地址仅同 WiFi/网线的设备可打开；微信扫一扫会屏蔽内网地址，")
             print("      请用手机自带相机或浏览器 App 扫码（或运行 start_wx.py 走公网隧道）。")
+    else:
+        _live = current_public_url()
+        if _live:
+            print(f"二维码地址：{_live}（每次访问实时探测本机局域网 IP，换网络后自动更新）")
+            print("提示：微信扫一扫可能屏蔽内网地址；若打不开，请用手机自带相机/浏览器扫码，")
+            print("      或运行 start_wx.py 走公网隧道（微信扫一扫任意网络可用）。")
     print(f"数据文件：{safe_display_path(DB_PATH)}")
     print("万能账号（均为邮箱登录）：")
     for account in SUPER_ACCOUNTS:
